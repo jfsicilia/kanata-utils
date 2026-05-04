@@ -11,27 +11,47 @@ desktops_toggle (multi (on-press toggle-virtualkey vk_desktops_toggle)
 )
   ;; == workspaces =====================================================
   ;; workspaces + spc
-  action_desktops+spc  (t! unmod_all M-w)
+  ;; Example
+  ;; action_desktops+spc  (t! unmod_all M-w)
+  action_desktops+spc  XX
 
   ;; workspaces + j 
-  action_screens_next  (t! unmod_all M-S-down)
+  ;; Example
+  ;; action_screens_next  (t! unmod_all M-S-down)
+  action_screens_next  XX
   ;; workspaces + k
-  action_screens_prev  (t! unmod_all M-S-up)
+  ;; Example
+  ;; action_screens_prev  (t! unmod_all M-S-up)
+  action_screens_prev  XX
   ;; workspaces + l
-  action_desktops_next (t! unmod_all M-C-right)
+  ;; Example
+  ;; action_desktops_next (t! unmod_all M-C-right)
+  action_desktops_next XX
   ;; workspaces + j
-  action_desktops_prev (t! unmod_all M-C-left)
+  ;; Example
+  ;;  action_desktops_prev (t! unmod_all M-C-left)
+  action_desktops_prev XX
 
   ;; workspaces + toggle
-  action_desktops+toggle $desktops_toggle
+  ;; Example
+  ;; action_desktops+toggle $desktops_toggle
+  action_desktops+toggle XX
 
   ;; == workspaces + move ===============================================
   ;; workspaces + move + j 
-  action_screens_next_move_window  (t! unmod_all M-S-right)
+  ;; Example
+  ;;  action_screens_next_move_window  (t! unmod_all M-S-right)
+  action_screens_next_move_window  XX
   ;; workspaces + move + k 
-  action_screens_prev_move_window  (t! unmod_all M-S-left)
+  ;; Example
+  ;; action_screens_prev_move_window  (t! unmod_all M-S-left)
+  action_screens_prev_move_window  XX
   ;; workspaces + move + l 
-  action_desktops_next_move_window (t! unmod_all M-C-S-right)
+  ;; Example
+  ;; action_desktops_next_move_window (t! unmod_all M-C-S-right)
+  action_desktops_next_move_window XX
   ;; workspaces + move + h 
-  action_desktops_prev_move_window (t! unmod_all M-C-S-left)
+  ;; Example
+  ;; action_desktops_prev_move_window (t! unmod_all M-C-S-left)
+  action_desktops_prev_move_window XX
 )

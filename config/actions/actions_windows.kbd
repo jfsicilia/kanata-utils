@@ -1,24 +1,44 @@
 (defvar
   ;; == windows ===========================================================
   ;; windows + spc
-  action_windows+spc    (t! unmod_all C-f10)
+  ;; Example
+  ;; action_windows+spc    (t! unmod_all C-f10)
+  action_windows+spc    XX
+
   ;; windows + ent
-  action_windows_max    (t! unmod_all M-pgup)
+  ;; Example
+  ;; action_windows_max    (t! unmod_all M-pgup)
+  action_windows_max    XX
+
   ;; windows + lsft + ent | windows + rsft + ent
-  action_windows_full   (t! unmod_all M-S-m)
+  ;; Example
+  ;; action_windows_full   (t! unmod_all M-S-m)
+  action_windows_full   XX
 
   ;; windows + k
-  action_windows_up     (t! unmod_all  M-up)
+  ;; Example
+  ;; action_windows_up     (t! unmod_all  M-up)
+  action_windows_up     XX
   ;; windows + j
-  action_windows_down   (t! unmod_all M-down)
+  ;; Example
+  ;; action_windows_down   (t! unmod_all M-down)
+  action_windows_down   XX
   ;; windows + h
-  action_windows_left   (t! unmod_all M-left)
+  ;; Example
+  ;; action_windows_left   (t! unmod_all M-left)
+  action_windows_left   XX
   ;; windows + l
-  action_windows_right  (t! unmod_all M-right)
+  ;; Example
+  ;; action_windows_right  (t! unmod_all M-right)
+  action_windows_right  XX
 
   ;; windows 
-  action_windows_close  (t! unmod_all A-f4)
+  ;; Example
+  ;; action_windows_close  (t! unmod_all A-f4)
+  action_windows_close  XX
 
   ;; 2x apps
-  action_windows_toggle $action_apps_toggle
+  ;; Example
+  ;; action_windows_toggle $action_apps_toggle
+  action_windows_toggle XX
 )

@@ -1,69 +1,53 @@
 (defvar
   ;; apps + spc
   action_apps+spc (t! unmod_all (switch
-    () RA-spc break
+    ;; Example
+    ;; () RA-spc break
+
+    () XX break
   ))
 
   action_apps+!lctl (t! unmod_all (switch
-    () (cmd recent_files.sh) break
+    ;; Example
+    ;; () (cmd recent_files.sh) break
+
+    () XX break
   ))
 
   action_apps+toggle (t! unmod_all (switch
-    () M-tab break
+    ;; Example
+    ;; () M-tab break
+
+    () XX break
   ))
 
   action_apps_walk_through_same_app (switch
-    () A-` break
+    ;; Example
+    ;; () A-` break
+
+    () XX break
   )
 
-  action_apps+0 (t! unmod_all (switch 
-    () (push-msg "APP:chromeMisc") break
-  ))
-  action_apps+1 (t! unmod_all (switch 
-    () (push-msg "APP:chromeMgmt") break
-  ))
-  action_apps+2 (t! unmod_all (switch 
-    () (push-msg "APP:chromeCloud") break
-  ))
-  action_apps+3 (t! unmod_all (switch 
-    () (push-msg "APP:chromeAI") break
-  ))
-  action_apps+4 (t! unmod_all (switch 
-    () (push-msg "APP:chromeBanks") break
-  ))
-  action_apps+5 (t! unmod_all (switch 
-    () (push-msg "APP:chromeMisc1") break
-  ))
-  action_apps+6 (t! unmod_all (switch 
-    () (push-msg "APP:chromeMisc2") break
-  ))
-  action_apps+7 (t! unmod_all (switch 
-    () (push-msg "APP:chromeMisc3") break
-  ))
-  action_apps+8 (t! unmod_all (switch 
-    () (push-msg "APP:chromeMisc4") break
-  ))
-  action_apps+9 (t! unmod_all (switch 
-    () (push-msg "APP:chromeColab") break
-  ))
-
   action_apps+a (t! unmod_all (switch 
+    ;; Example (see kwanata)
+    ;; () (push-msg "APP:alacritty") break
+
     () (push-msg "APP:") break
   ))
   action_apps+b (t! unmod_all (switch
     () (push-msg "APP:") break
   ))
   action_apps+c (t! unmod_all (switch
-    () (push-msg "APP:claude_code") break
+    () (push-msg "APP:") break
   ))
   action_apps+d (t! unmod_all (switch 
     () (push-msg "APP:") break
   ))
   action_apps+e (t! unmod_all (switch 
-    () (push-msg "APP:fileexplorer") break
+    () (push-msg "APP:") break
   ))
   action_apps+f (t! unmod_all (switch
-    () (push-msg "APP:firefox") break
+    () (push-msg "APP:") break
   ))
   action_apps+g (t! unmod_all (switch 
     () (push-msg "APP:") break
@@ -78,19 +62,19 @@
     () (push-msg "APP:") break
   ))
   action_apps+k (t! unmod_all (switch
-    () (push-msg "APP:keepassxc") break
+    () (push-msg "APP:") break
   ))
   action_apps+l (t! unmod_all (switch
     () (push-msg "APP:") break
   ))
   action_apps+m (t! unmod_all (switch
-    () (push-msg "APP:chrome") break
+    () (push-msg "APP:") break
   ))
   action_apps+n (t! unmod_all (switch
     () (push-msg "APP:") break
   ))
   action_apps+o (t! unmod_all (switch 
-    () (push-msg "APP:obsidian") break
+    () (push-msg "APP:") break
   ))
   action_apps+p (t! unmod_all (switch
     () (push-msg "APP:") break
@@ -102,22 +86,22 @@
     () (push-msg "APP:") break
   ))
   action_apps+s (t! unmod_all (switch
-    () (push-msg "APP:sketchup") break
+    () (push-msg "APP:") break
   ))
   action_apps+t (t! unmod_all (switch
-    () (push-msg "APP:terminal") break
+    () (push-msg "APP:") break
   ))
   action_apps+u (t! unmod_all (switch
     () (push-msg "APP:") break
   ))
   action_apps+v (t! unmod_all (switch 
-    () (push-msg "APP:nvim") break
+    () (push-msg "APP:") break
   ))
   action_apps+w (t! unmod_all (switch 
-    () (push-msg "APP:zapzap") break
+    () (push-msg "APP:") break
   ))
   action_apps+x (t! unmod_all (switch
-    () (push-msg "APP:calc") break
+    () (push-msg "APP:") break
   ))
   action_apps+y (t! unmod_all (switch
     () (push-msg "APP:") break
@@ -127,22 +111,22 @@
   ))
 
   action_apps+lsft+0 (t! unmod_all (switch 
-    () (push-msg "APP:firefoxMisc") break
+    () (push-msg "APP:") break
   ))
   action_apps+lsft+1 (t! unmod_all (switch 
-    () (push-msg "APP:firefoxMgmt") break
+    () (push-msg "APP:") break
   ))
   action_apps+lsft+2 (t! unmod_all (switch 
-    () (push-msg "APP:firefoxCloud") break
+    () (push-msg "APP:") break
   ))
   action_apps+lsft+3 (t! unmod_all (switch 
-    () (push-msg "APP:firefoxAI") break
+    () (push-msg "APP:") break
   ))
   action_apps+lsft+4 (t! unmod_all (switch 
-    () (push-msg "APP:firefoxBanks") break
+    () (push-msg "APP:") break
   ))
   action_apps+lsft+5 (t! unmod_all (switch 
-    () (push-msg "APP:firefoxMisc") break
+    () (push-msg "APP:") break
   ))
   action_apps+lsft+6 (t! unmod_all (switch 
     () (push-msg "APP:") break
@@ -154,7 +138,7 @@
     () (push-msg "APP:") break
   ))
   action_apps+lsft+9 (t! unmod_all (switch 
-    () (push-msg "APP:firefoxColab") break
+    () (push-msg "APP:") break
   ))
 
   action_apps+lsft+a (t! unmod_all (switch 
@@ -173,7 +157,7 @@
     () (push-msg "APP:") break
   ))
   action_apps+lsft+f (t! unmod_all (switch
-    () (push-msg "APP:fusion360") break
+    () (push-msg "APP:") break
   ))
   action_apps+lsft+g (t! unmod_all (switch 
     () (push-msg "APP:") break
@@ -188,7 +172,7 @@
     () (push-msg "APP:") break
   ))
   action_apps+lsft+k (t! unmod_all (switch
-    () (push-msg "APP:okular") break
+    () (push-msg "APP:") break
   ))
   action_apps+lsft+l (t! unmod_all (switch
     () (push-msg "APP:") break
@@ -200,7 +184,7 @@
     () (push-msg "APP:") break
   ))
   action_apps+lsft+o (t! unmod_all (switch 
-    () (push-msg "APP:onlyoffice") break
+    () (push-msg "APP:") break
   ))
   action_apps+lsft+p (t! unmod_all (switch
     () (push-msg "APP:") break
@@ -215,7 +199,7 @@
     () (push-msg "APP:") break
   ))
   action_apps+lsft+t (t! unmod_all (switch
-    () (push-msg "APP:telegram") break
+    () (push-msg "APP:") break
   ))
   action_apps+lsft+lsft+t (t! unmod_all (switch
     () (push-msg "APP:") break
@@ -286,7 +270,7 @@
     () (push-msg "APP:") break
   ))
   action_apps+rsft+o (t! unmod_all (switch 
-    () (push-msg "APP:orcaslicer") break
+    () (push-msg "APP:") break
   ))
   action_apps+rsft+p (t! unmod_all (switch
     () (push-msg "APP:") break
@@ -327,4 +311,35 @@
   action_apps+rsft+z (t! unmod_all (switch
     () (push-msg "APP:") break
   ))
+  action_apps+0 (t! unmod_all (switch 
+    () (push-msg "APP:") break
+  ))
+  action_apps+1 (t! unmod_all (switch 
+    () (push-msg "APP:") break
+  ))
+  action_apps+2 (t! unmod_all (switch 
+    () (push-msg "APP:") break
+  ))
+  action_apps+3 (t! unmod_all (switch 
+    () (push-msg "APP:") break
+  ))
+  action_apps+4 (t! unmod_all (switch 
+    () (push-msg "APP:") break
+  ))
+  action_apps+5 (t! unmod_all (switch 
+    () (push-msg "APP:") break
+  ))
+  action_apps+6 (t! unmod_all (switch 
+    () (push-msg "APP:") break
+  ))
+  action_apps+7 (t! unmod_all (switch 
+    () (push-msg "APP:") break
+  ))
+  action_apps+8 (t! unmod_all (switch 
+    () (push-msg "APP:") break
+  ))
+  action_apps+9 (t! unmod_all (switch 
+    () (push-msg "APP:") break
+  ))
+
 )

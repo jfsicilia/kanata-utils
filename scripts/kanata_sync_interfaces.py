@@ -57,12 +57,12 @@ ACTION_RE = re.compile(r"^\s*(~?action_[^\s]+).*@iface@")
 ACTIONS_START_RE = re.compile(r"^\s*;;\s*@start@")
 
 # Matches an app-prefixed action in an app file, e.g.:
-#   nvim_action_tab_next  (macro esc ...)
+#   app_action_tab_next  (macro esc ...)
 # group(1) = app name, group(2) = action name (action_...)
 APP_ACTION_RE = re.compile(r"^\s*([^\s]+)_(action_[^\s]+).*")
 
 # Matches action with backtick string, e.g.:
-#   nvim_action_foo  `:w FILE{ent}`
+#   app_action_foo  `:w FILE{ent}`
 # group(1) = whitespace, group(2) = text, group(3) = backtick expression
 BACKTICK_EXPRESSION_RE = re.compile(r"^(\s*)([^\s]+)(\s+)`([^`]+)`\s*$")
 

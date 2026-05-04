@@ -2,7 +2,7 @@
 """
 Synchronize kanata configuration files based on detected per-app action files.
 
-This script scans per-app subdirectories under actions/ (e.g. actions/nvim/,
+This script scans per-app subdirectories under actions/ (e.g. actions/app/,
 actions/chrome/) for app-specific action files
 (<app>_<name>[.<priority>].kbd) and performs two operations:
 
@@ -14,12 +14,12 @@ actions/chrome/) for app-specific action files
      - For each @iface@-tagged action, inserts ((input virtual vk_<app>))
        conditions for apps that implement that action.
      - Actions prefixed with ~ get the app order reversed, enabling
-       alternate priority when apps overlap (e.g. nvim inside tmux).
+       alternate priority when apps overlap (e.g. app inside tmux).
   3. It add actions in actions_*.iface.kbd that are missing in the per-app
      actions files.
 
 App priority per interface is controlled by the optional numeric index in
-the filename (e.g. nvim_groups.1.kbd = highest priority for groups
+the filename (e.g. app_groups.1.kbd = highest priority for groups
 interface). Lower numbers come first in switch conditions; files without
 an index default to 0.
 
@@ -59,7 +59,7 @@ REVERSE_ACTION_FLAG = "~"
 ACTION_END = ")"
 
 # Matches an app-prefixed action in an app file, e.g.:
-#   nvim_action_tab_next  (macro esc ...)
+#   app_action_tab_next  (macro esc ...)
 # group(1) = app name, group(2) = action short name (e.g. "tab_next")
 APP_ACTION_RE = re.compile(r"^\s*(\w+)_action_(.+?)\s")
 
@@ -67,7 +67,7 @@ APP_ACTION_RE = re.compile(r"^\s*(\w+)_action_(.+?)\s")
 IFACE_SECTION_RE = re.compile(r";;\s+@iface@")
 
 # Matches a virtual key input condition line, e.g.:
-#   ((input virtual vk_nvim)) $nvim_action_tab_next break
+#   ((input virtual vk_app)) $app_action_tab_next break
 VK_LINE_RE = re.compile(r"\(\(input virtual vk_")
 
 # Matches the interface name and optional priority from a per-app filename
@@ -209,7 +209,7 @@ def load_app_actions(app_name: str, app_file: str, actions_folder: Path) -> set[
     "action_" prefix) of all actions the app implements.
 
     Args:
-        app_name: App name (e.g. "nvim") used to filter matching lines.
+        app_name: App name (e.g. "app") used to filter matching lines.
         app_file: Filename of the per-app action file.
         actions_folder: Path to the actions folder (parent of app subdirs).
 

@@ -6,7 +6,6 @@
 
   ;; == SFT actions ==========================================================
   action_sft+ent (t! unmod_all (switch ;;@iface@
-    ((input virtual vk_foot)) $foot_action_sft+ent break
     () S-ent break
   ))
 
@@ -15,7 +14,6 @@
     () C-a break
   ))
   action_lctl+b (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_obsidian)) $obsidian_action_lctl+b break
     () C-b break
   ))
   action_lctl+c  (t! unmod_all (switch ;;@iface@ 
@@ -28,7 +26,6 @@
     () C-e  break
   ))
   action_lctl+f  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_obsidian)) $obsidian_action_lctl+f break
     () C-f  break
   ))
   action_lctl+g  (t! unmod_all (switch ;;@iface@ 
@@ -71,7 +68,6 @@
     () C-s  break
   ))
   action_lctl+t  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_obsidian)) $obsidian_action_lctl+t break
     () C-t  break
   ))
   action_lctl+u  (t! unmod_all (switch ;;@iface@ 
@@ -93,7 +89,6 @@
     () C-z break
   ))
   action_lctl+,  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_obsidian)) $obsidian_action_lctl+, break
     () C-, break
   ))
   action_lctl+.  (t! unmod_all (switch ;;@iface@ 
@@ -103,18 +98,15 @@
     () C-/  break
   ))
   action_lctl+;  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_obsidian)) $obsidian_action_lctl+; break
     () C-;  break
   ))
   action_lctl+'  (t! unmod_all (switch ;;@iface@ 
     () C-'  break
   ))
   action_lctl+[  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_obsidian)) $obsidian_action_lctl+[ break
     () C-[  break
   ))
   action_lctl+]  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_obsidian)) $obsidian_action_lctl+] break
     () C-]  break
   ))  ;; ""
   action_lctl+\  (t! unmod_all (switch ;;@iface@ 
@@ -127,43 +119,33 @@
     () C-=  break
   ))
   action_lctl+1  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_lctl+1 break
     () C-1  break
   ))
   action_lctl+2  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_lctl+2 break
     () C-2  break
   ))
   action_lctl+3  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_lctl+3 break
     () C-3  break
   ))
   action_lctl+4  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_lctl+4 break
     () C-4  break
   ))
   action_lctl+5  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_lctl+5 break
     () C-5  break
   ))
   action_lctl+6  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_lctl+6 break
     () C-6  break
   ))
   action_lctl+7  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_lctl+7 break
     () C-7  break
   ))
   action_lctl+8  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_lctl+8 break
     () C-8  break
   ))
   action_lctl+9  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_lctl+9 break
     () C-9  break
   ))
   action_lctl+0  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_lctl+0 break
     () C-0  break
   ))
 
@@ -226,7 +208,6 @@
     () C-S-s  break
   ))
   action_lctl+lsft+t  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_obsidian)) $obsidian_action_lctl+lsft+t break
     () C-S-t  break
   ))
   action_lctl+lsft+u  (t! unmod_all (switch ;;@iface@ 
@@ -450,12 +431,9 @@
 
   ;; == !LCTL actions ==========================================================
   action_!lctl+a (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_obsidian)) $obsidian_action_!lctl+a break
-    ((input virtual vk_nvim)) $nvim_action_!lctl+a break
     () C-a break
   ))
   action_!lctl+b (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_obsidian)) $obsidian_action_!lctl+b break
     () C-b break
   ))
   action_!lctl+c  (t! unmod_all (switch ;;@iface@ 
@@ -465,7 +443,6 @@
     () C-d break
   ))
   action_!lctl+e  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_obsidian)) $obsidian_action_!lctl+e break
     () C-e  break
   ))
   action_!lctl+f  (t! unmod_all (switch ;;@iface@ 
@@ -499,14 +476,12 @@
     () C-o  break
   ))
   action_!lctl+p  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_obsidian)) $obsidian_action_!lctl+p break
     () C-p  break
   ))
   action_!lctl+q  (t! unmod_all (switch ;;@iface@ 
     () C-q  break
   ))
   action_!lctl+r  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_obsidian)) $obsidian_action_!lctl+r break
     () C-r  break
   ))
   action_!lctl+s  (t! unmod_all (switch ;;@iface@ 
@@ -534,7 +509,6 @@
     () C-z  break
   ))
   action_!lctl+,  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_obsidian)) $obsidian_action_!lctl+, break
     () C-,  break
   ))
   action_!lctl+.  (t! unmod_all (switch ;;@iface@ 
@@ -565,43 +539,33 @@
     () C-=  break
   ))
   action_!lctl+1  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_!lctl+1 break
     () C-1  break
   ))
   action_!lctl+2  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_!lctl+2 break
     () C-2  break
   ))
   action_!lctl+3  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_!lctl+3 break
     () C-3  break
   ))
   action_!lctl+4  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_!lctl+4 break
     () C-4  break
   ))
   action_!lctl+5  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_!lctl+5 break
     () C-5  break
   ))
   action_!lctl+6  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_!lctl+6 break
     () C-6  break
   ))
   action_!lctl+7  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_!lctl+7 break
     () C-7  break
   ))
   action_!lctl+8  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_!lctl+8 break
     () C-8  break
   ))
   action_!lctl+9  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_!lctl+9 break
     () C-9  break
   ))
   action_!lctl+0  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_firefox)) $firefox_action_!lctl+0 break
     () C-0  break
   )) ;; ""
 
@@ -652,7 +616,6 @@
     () C-S-o  break
   ))
   action_!lctl+lsft+p  (t! unmod_all (switch ;;@iface@ 
-    ((input virtual vk_obsidian)) $obsidian_action_!lctl+lsft+p break
     () C-S-p  break
   ))
   action_!lctl+lsft+q  (t! unmod_all (switch ;;@iface@ 

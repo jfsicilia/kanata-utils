@@ -1,0 +1,193 @@
+(defvar
+
+;; modA + spc
+;; app_action_modA+spc                `{esc}:Telescope autocommands{ret}`
+;; app_action_modA+spc                $app_autocommands
+
+;; modB + spc
+;; ___TO_SET___ app_action_modB+spc               
+
+;; modC + spc
+;; ___TO_SET___ app_action_modC+spc               
+
+;; modD + spc
+;; app_action_modD+spc                   `{esc}:Telescope lsp_definitions{ret}`
+;; app_action_modD+spc                   $app_definitions
+
+;; modE + spc
+;; ___TO_SET___ app_action_modE+spc               
+
+;; modF + spc
+;; ___TO_SET___ app_action_modF+spc               
+
+;; modG + spc
+;; app_action_modG+spc                 `{esc}:Telescope git_files{ret}`
+;; app_action_modG+spc                    $app_git  ;;""
+;; modG + modL
+;; app_action_modG_modL              `{esc}:LazyGit{ret}`
+;; app_action_modG_modL              $app_lazygit
+
+;; modH + spc
+;; ___TO_SET___ app_action_modH+spc               
+
+;; modI + spc
+;; ___TO_SET___ app_action_modI+spc               
+
+;; modJ + spc
+;; app_action_modJ+spc                  `{esc}:Telescope jumplist{ret}`
+;; app_action_modJ+spc                  $app_jumps
+
+;; modK + spc
+;; app_action_modK+spc                `{esc}:Telescope keymaps{ret}`
+;; app_action_modK+spc                $app_keymaps
+
+;; modL + spc
+;; app_action_modL+spc              `{esc}:Telescope loclist{ret}`
+;; app_action_modL+spc              $app_locations
+
+;; modM + spc
+;; ___TO_SET___ app_action_modM+spc               
+
+;; modN + spc
+;; ___TO_SET___ app_action_modN+spc               
+
+;; modO + spc
+;; app_action_modO+spc                 `{esc}:Telescope lsp_implementations{ret}`
+;; app_action_modO+spc                 $app_source
+
+;; modP + spc
+;; ___TO_SET___ app_action_modP+spc               
+
+;; modQ + spc
+;; app_action_modQ+spc               `{esc}:Telescope quickfix{ret}`
+;; app_action_modQ+spc               (macro esc S-; S-t e l e s c o p e spc q u i c k f i x ret)   ;;""
+;; app_action_modQ+spc               `{esc}:Telescope diagnostics{ret}`
+;; app_action_modQ+spc               $app_quickfix
+
+;; modR + spc
+;; app_action_modR+spc                   `{esc}:Telescope lsp_references{ret}`
+;; app_action_modR+spc                   $app_references
+;; modR + lsft + spc
+;; app_action_modR+lsft+spc                `{esc}:Telescope lsp_incoming_calls{ret}`
+;; app_action_modR+lsft+spc                $app_references_incoming
+;; modR + rsft + spc
+;; app_action_modR+rsft+spc               `{esc}:Telescope lsp_outgoing_calls{ret}`
+;; app_action_modR+rsft+spc               $app_references_outgoing
+
+;; modS + spc
+;; app_action_modS+spc                 `{esc}:Telescope lsp_document_symbols{ret}`
+;; app_action_modS+spc                 $app_symbols
+;; modS + lsft + spc
+;; app_action_modS+lsft+spc            `{esc}:Telescope lsp_workspace_symbols{ret}`
+;; app_action_modS+lsft+spc            $app_symbols_workspace
+
+;; modT + spc
+;; ___TO_SET___ app_action_modT+spc               
+;; modT + lsft + spc
+;; ___TO_SET___ app_action_modT+lsft+spc          
+;; modT + toggle
+;; app_action_modT+toggle            $app_terminal
+
+;; modU + spc
+;; ___TO_SET___ app_action_modU+spc               
+
+;; modV + spc
+;; ___TO_SET___ app_action_modV+spc               
+
+;; modW + spc
+;; ___TO_SET___ app_action_modW+spc               
+
+;; modX + spc
+;; ___TO_SET___ app_action_modX+spc               
+
+;; modY + spc
+;; app_action_modY+spc                `{esc}:Telescope oldfiles{ret}`
+;; app_action_modY+spc                $app_history  ;;""
+;; modY + mod;
+;; app_action_modY_mod;          `{esc}:Telescope command_history{ret}`
+;; app_action_modY_mod;          $app_history_commands  ;;""
+;; modY + search
+;; app_action_modY_search         `{esc}:Telescope search_history{ret}`
+;; app_action_modY_search         $app_history_search  ;;""
+
+;; modZ + spc
+;; ___TO_SET___ app_action_modZ+spc               
+
+;; mod` + spc
+;; ___TO_SET___ app_action_mod`+spc               
+
+;; mod- + spc
+;; ___TO_SET___ app_action_mod-+spc               
+
+;; mod= + spc
+;; ___TO_SET___ app_action_mod=+spc               
+
+;; mod[ + spc
+;; ___TO_SET___ app_action_mod[+spc               
+
+;; mod] + spc
+;; ___TO_SET___ app_action_mod]+spc               
+
+;; mod\ + spc
+;; app_action_mod\+spc                   $app_compare_toggle 
+;; mod\ + j
+;; app_action_mod\+j                 $app_compare_next
+;; mod\ + k
+;; app_action_mod\+k                 $app_compare_prev  ;;""
+;; mod\ + o
+;; app_action_mod\+o                 $app_compare_obtain  ;; Obtain changes from the other file.
+;; mod\ + p
+;; app_action_mod\+p                 $app_compare_push  ;; Push changes to the other file.
+;; mod\ + ent
+;; ___TO_SET___ app_action_mod\+ent               
+
+;; mod; + spc
+;; app_action_mod;+spc               `{esc}:Telescope commands{ret}`
+;; app_action_mod;+spc               $app_commands   ;;""
+
+;; mod' + spc
+;; app_action_mod'+spc             `{esc}:Telescope registers{ret}`
+;; app_action_mod'+spc             $app_registers
+
+;; mod, + spc
+;; app_action_mod,+spc                `{esc}:Telescope vim_options{ret}`
+;; app_action_mod,+spc                $app_settings
+
+;; mod. + spc
+;; app_action_mod.+spc                   `{esc}:Telescope tags{ret}`
+;; app_action_mod.+spc                   $app_tags  ;;""
+
+;; mod/ + spc
+;; app_action_mod/+spc                   `{esc}:help{ret}`
+;; app_action_mod/+spc                   $app_help
+
+;; mod0 + spc
+;; ___TO_SET___ app_action_mod0+spc               
+
+;; mod1 + spc
+;; ___TO_SET___ app_action_mod1+spc               
+
+;; mod2 + spc
+;; ___TO_SET___ app_action_mod2+spc               
+
+;; mod3 + spc
+;; ___TO_SET___ app_action_mod3+spc               
+
+;; mod4 + spc
+;; ___TO_SET___ app_action_mod4+spc               
+
+;; mod5 + spc
+;; ___TO_SET___ app_action_mod5+spc               
+
+;; mod6 + spc
+;; ___TO_SET___ app_action_mod6+spc               
+
+;; mod7 + spc
+;; ___TO_SET___ app_action_mod7+spc               
+
+;; mod8 + spc
+;; ___TO_SET___ app_action_mod8+spc               
+
+;; mod9 + spc
+;; ___TO_SET___ app_action_mod9+spc               
+)

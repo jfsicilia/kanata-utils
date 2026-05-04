@@ -1,0 +1,12 @@
+(defvar
+
+;; == open =============================================================
+;; open + spc
+;; ___TO_SET___ app_action_open_with              
+;; open + m
+;; ___TO_SET___ app_action_open_with_chrome       
+;; open + t
+;; ___TO_SET___ app_action_open_with_terminal     
+;; open + v
+;; ___TO_SET___ app_action_open_with_nvim         
+)
