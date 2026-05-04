@@ -4,26 +4,32 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Is
 
-A kanata (keyboard remapper for Linux) configuration with an **app-polymorphic action system** — the same key combo dispatches different actions depending on the active application (nvim, chrome, obsidian, tmux, etc.).
+A **framework and template set** for building an app-polymorphic kanata keyboard configuration. It provides:
+
+- A base kanata config (`config/`) with layers, actions, and templates ready to use.
+- A **template app** (`config/actions/app/`) that defines the full interface a new app can implement — copy it, rename to your app, uncomment the actions you want, and the sync scripts wire everything up.
+- Sync scripts (`scripts/`) that regenerate the switch conditions in `kanata.kbd` and keep per-app action files in sync with the shared interface definitions.
+
+The result: the same key combo dispatches different actions depending on which app has focus, without manually managing switch conditions.
 
 ## Key Commands
 
 ```bash
 # Run both sync steps (kanata_sync_apps.py -f + kanata_sync_all_apps_interfaces.sh):
-./scripts/kanata_sync.sh          # incremental (only changed files)
-./scripts/kanata_sync.sh -f       # force full sync
+kanata_sync.sh          # incremental (only changed files)
+kanata_sync.sh -f       # force full sync
 
 # Sync all per-app action files with their shared actions_*.iface.kbd definitions:
-./scripts/kanata_sync_all_apps_interfaces.sh      # incremental
-./scripts/kanata_sync_all_apps_interfaces.sh -f   # force full sync
+kanata_sync_all_apps_interfaces.sh      # incremental
+kanata_sync_all_apps_interfaces.sh -f   # force full sync
 
 # Sync a single per-app action file (dry-run, prints to stdout):
-./scripts/kanata_sync_interfaces.py actions/chrome/chrome_omni.kbd
+kanata_sync_interfaces.py ~/.config/kanata/actions/myapp/myapp_omni.kbd
 # Write mode:
-./scripts/kanata_sync_interfaces.py -w actions/chrome/chrome_omni.kbd
+kanata_sync_interfaces.py -w ~/.config/kanata/actions/myapp/myapp_omni.kbd
 
 # Regenerate kanata.kbd virtual keys + switch conditions (after adding/removing app files):
-./scripts/kanata_sync_apps.py -f
+kanata_sync_apps.py -f
 
 # Reload kanata config, reload kwanata config, run kanata_sync.sh: RCtrl + k
 
@@ -33,9 +39,8 @@ systemctl --user restart kanata.service
 # View logs:
 journalctl --user -u kanata -f -n 100
 
-# NOTE: kanata service runs by default listening at port 10101. Other software,
-like KWanata can send kanata virtual keys or layers instructions to make
-kanata app aware.
+# NOTE: kanata service runs by default listening at port 10101. External software
+# (e.g. KWanata) sends kanata virtual key presses to signal which app is active.
 ```
 
 ## Architecture
@@ -43,78 +48,107 @@ kanata app aware.
 ### File Relationships
 
 ```
-kanata.kbd  (entry point, includes everything)
-  ├── templates.kbd           (reusable macros: homerowmod, tap-dance, layer toggles, etc.)
-  ├── setup.kbd               (defsrc, default layer, homerow mod aliases, variable definitions)
-  ├── bookmarks.kbd           (bookmark actions)
-  ├── layers/
-  │   ├── layer_windows.kbd       (GUI layers: windows, workspaces, tabs, etc.)
-  │   ├── layer_omni.kbd          (domain layers: omni, apps, bookmarks, etc.)
-  │   ├── layer_mod_key.kbd       (modifier layers: key-based)
-  │   ├── layer_mod_physical.kbd  (modifier layers: physical keys)
-  │   └── layer_*.kbd             (one per layer)
-  ├── layers_toggle/
-  │   ├── toggles__combinations__.kbd  (combined toggle definitions)
-  │   ├── toggles_mod_gui.kbd
-  │   ├── toggles_mod_key.kbd
-  │   ├── toggles_mod_physical.kbd
-  │   ├── toggles_apps.kbd
-  │   ├── toggles_bookmarks.kbd
-  │   ├── toggles_lang.kbd
-  │   ├── toggles_num_sym.kbd
-  │   ├── toggles_omni.kbd
-  │   ├── toggles_open.kbd
-  │   ├── toggles_opts.kbd
-  │   ├── toggles_seek_n_select.kbd
-  │   ├── toggles_replace.kbd
-  │   └── toggles_search.kbd
-  └── actions/
-      ├── actions_apps.kbd         (non-overridable: apps, apps_toggle, apps+0-9, apps+a-z)
-      ├── actions_windows.kbd      (non-overridable: window_*)
-      ├── actions_workspaces.kbd   (non-overridable: desktop_*, screen_*)
-      ├── actions_misc.kbd         (non-overridable: emojis, opts_restart_kwanata)
-      ├── actions_omni.iface.kbd   (@iface@ switch dispatch)
-      ├── actions_tabs.iface.kbd
-      ├── actions_panes.iface.kbd
-      ├── actions_groups.iface.kbd (contains ~ reversed actions)
-      ├── actions_*.iface.kbd      (one per interface)
-      ├── chrome/
-      │   ├── chrome_omni.kbd
-      │   ├── chrome_tabs.kbd
-      │   └── ...
-      ├── nvim/
-      │   ├── nvim_omni.kbd
-      │   ├── nvim_groups.1.kbd   (priority for ~ reversed actions)
-      │   └── ...
-      ├── ...
-      ├── dolphin/
-      ├── foot/
-      ├── obsidian/
-      ├── tmux/
-      └── zellij/
+config/                         (deploy to ~/.config/kanata/)
+  kanata.kbd                    (entry point; bottom section autogenerated by kanata_sync_apps.py)
+  templates.kbd                 (reusable macros: homerowmod, tap-dance, layer toggles, etc.)
+  setup.kbd                     (defsrc, default layer, homerow mod aliases, variable definitions)
+  bookmarks.kbd                 (bookmark actions)
+  layers/
+  │   layer_windows.kbd         (GUI layer: window management)
+  │   layer_workspaces.kbd      (GUI layer: workspaces/desktops)
+  │   layer_tabs.kbd            (GUI layer: tab navigation)
+  │   layer_panes.kbd           (GUI layer: pane navigation)
+  │   layer_groups.kbd          (GUI layer: group/buffer navigation)
+  │   layer_sessions.kbd        (GUI layer: session management)
+  │   layer_omni.kbd            (domain layer: omni, activated by caps hold)
+  │   layer_opts.kbd            (domain layer: opts, activated by tab hold)
+  │   layer_apps.kbd            (domain layer: app launcher, activated by ralt)
+  │   layer_bookmarks.kbd       (domain layer: bookmarks, activated by prnt)
+  │   layer_open.kbd            (domain layer: open actions)
+  │   layer_search.kbd          (domain layer: search actions)
+  │   layer_replace.kbd         (domain layer: replace actions)
+  │   layer_seek_n_select.kbd   (domain layer: seek and select)
+  │   layer_mod_key.kbd         (modifier layer: homerow key-based)
+  │   layer_mod_physical.kbd    (modifier layer: physical key-based)
+  │   layer_num_sym.kbd         (number/symbol layer)
+  │   layer_lang.kbd            (language/character layer)
+  layers_toggle/
+  │   toggles__combinations__.kbd  (combined toggle key definitions)
+  │   toggles_mod_gui.kbd
+  │   toggles_mod_key.kbd
+  │   toggles_mod_physical.kbd
+  │   toggles_apps.kbd
+  │   toggles_bookmarks.kbd
+  │   toggles_lang.kbd
+  │   toggles_num_sym.kbd
+  │   toggles_omni.kbd
+  │   toggles_open.kbd
+  │   toggles_opts.kbd
+  │   toggles_seek_n_select.kbd
+  │   toggles_replace.kbd
+  │   toggles_search.kbd
+  actions/
+      actions_apps.kbd              (non-overridable: app launcher actions)
+      actions_bookmarks.kbd         (non-overridable: bookmark actions)
+      actions_lang.kbd              (non-overridable: language/character actions)
+      actions_opts.kbd              (non-overridable: opts/settings actions)
+      actions_windows.kbd           (non-overridable: window_*)
+      actions_workspaces.kbd        (non-overridable: desktop_*, screen_*)
+      actions_omni.iface.kbd        (polymorphic: @iface@ switch dispatch)
+      actions_tabs.iface.kbd
+      actions_panes.iface.kbd
+      actions_groups.iface.kbd      (contains ~ reversed actions)
+      actions_mod_key.iface.kbd
+      actions_mod_physical.iface.kbd
+      actions_open.iface.kbd
+      actions_replace.iface.kbd
+      actions_search.iface.kbd
+      actions_seek_n_select.iface.kbd
+      actions_sessions.iface.kbd
+      app/                          (TEMPLATE — copy this to add a new app)
+          app_defs.kbd              (app-specific variables and helpers)
+          app_omni.kbd
+          app_tabs.kbd
+          app_panes.kbd
+          app_groups.1.kbd          (priority 1 for ~ reversed actions)
+          app_mod_key.kbd
+          app_mod_physical.kbd
+          app_open.kbd
+          app_replace.kbd
+          app_search.kbd
+          app_seek_n_select.kbd
+
+scripts/
+  kanata_sync.sh                    (orchestrator: runs sync_apps then sync_all_apps_interfaces)
+  kanata_sync_apps.py               (regenerates vk_ definitions and includes in kanata.kbd)
+  kanata_sync_interfaces.py         (syncs one per-app file with its iface definition)
+  kanata_sync_all_apps_interfaces.sh (runs sync_interfaces on all per-app files)
+
+service/
+  kanata.service                    (systemd user service file)
 ```
 
 ### App-Polymorphism Pattern
 
-Each app has a virtual key (`vk_<app>`) toggled by external software when the app gains/loses focus. Shared action files (`actions_*.iface.kbd`) use `(switch ;;@iface@` to dispatch based on which virtual key is pressed:
+Each app has a virtual key (`vk_<app>`) pressed by external software when the app gains focus. Interface files (`actions_*.iface.kbd`) use `(switch ;;@iface@` to dispatch based on which virtual key is active:
 
 ```lisp
 action_tab_next (t! unmod_all (switch ;;@iface@
-  ((input virtual vk_nvim)) $nvim_action_tab_next break
-  ((input virtual vk_chrome)) $chrome_action_tab_next break
+  ((input virtual vk_myapp)) $myapp_action_tab_next break
+  ((input virtual vk_otherapp)) $otherapp_action_tab_next break
   () C-tab break   ;; default fallback
 ))
 ```
 
-- **Priority**: Per-interface, controlled by the optional index in the per-app filename. `nvim_groups.1.kbd` (priority 1) beats `chrome_groups.4.kbd` (priority 4).
-- **Reversed actions**: `~action_<name>` checks apps in reverse order, enabling alternate behavior when apps overlap (e.g. nvim inside tmux). The `~` prefix before `action_` reverses the app priority in switch conditions. Currently only in `actions_groups.iface.kbd`.
-- App files can define **app variables** (e.g. `tmux_prefix A-b`) and **app-specific actions** not in the shared action file — both are preserved by the sync scripts. Extra vars go in the alphabetically-first per-app file.
+- **Priority**: Per-interface, controlled by the optional index in the per-app filename. `myapp_groups.1.kbd` (priority 1) beats `otherapp_groups.4.kbd` (priority 4). Lower number = checked first.
+- **Reversed actions**: `~action_<name>` checks apps in reverse priority order, enabling alternate behavior when apps overlap (e.g. an editor inside a terminal multiplexer). Currently used in `actions_groups.iface.kbd`.
+- App files can define **app-specific variables** (e.g. a prefix key) and **app-specific actions** not in the shared interface — both are preserved by the sync scripts. Extra vars go in the alphabetically-first per-app file (`<app>_defs.kbd`).
 
 ### Sync Workflow
 
 1. **Adding a new action**: Edit the relevant `actions_*.iface.kbd` file, add the action with `;;@iface@` tag, then run `kanata_sync_all_apps_interfaces.sh` to propagate the placeholder to all per-app files.
-2. **Adding a new app**: Create a subdirectory `actions/<app>/` with files `<app>_<name>.kbd` for each interface, then run `kanata_sync_apps.py -f` to register it in `kanata.kbd` and update switch conditions.
-3. **Implementing an app action**: Uncomment the placeholder line in the per-app file (e.g. change `;;  tmux_action_tab_new` to `tmux_action_tab_new (macro $tmux_prefix c)`), then run `kanata_sync_apps.py -f` to wire it into the switch conditions.
+2. **Adding a new app**: Copy `actions/app/` to `actions/<myapp>/`, rename all files from `app_` prefix to `<myapp>_`, then run `kanata_sync_apps.py -f` to register `vk_<myapp>` in `kanata.kbd` and update switch conditions.
+3. **Implementing an app action**: Uncomment the placeholder line in the per-app file (e.g. change `;;  myapp_action_tab_new XX` to `myapp_action_tab_new (macro ...)`), then run `kanata_sync_apps.py -f` to wire it into the switch conditions.
 
 ### Layer System
 
@@ -123,9 +157,9 @@ action_tab_next (t! unmod_all (switch ;;@iface@
 - **Modifier layers compose**: holding `lctl` activates `lctl_layer`; then holding `lalt` on top activates `lctl+lalt_layer`, etc. up to 3-modifier combos.
 - **`!` prefix layers**: There are 2 sets of modifiers: homerow keys (lctl/lalt/lmet) and physical keyboard keys (!lctl/!lalt/!lmet). In normal apps they have the same functionality. In apps with a vim mode, you get 2 sets of functionality: one for vim-mode commands, the other for the app's own commands (e.g. obsidian, VS Code).
 - **Special layers** (defined in layer\_\*.kbd files):
-  - GUI layers: `windows_layer`, `workspaces_layer`, `tabs_layer`, `panes_layer`, `groups_layer`
-  - Domain layers: `omni_layer` (caps hold), `opts_layer` (tab hold), `apps_layer` (ralt), `bookmarks_layer` (prnt), `num_layer`, etc.
-  - Pane sublayers: `panes+move_layer`, `panes+resize_layer`, `panes+snap_layer`, `panes+swap_layer`
+  - GUI layers: `windows_layer`, `workspaces_layer`, `tabs_layer`, `panes_layer`, `groups_layer`, `sessions_layer`
+  - Domain layers: `omni_layer` (caps hold), `opts_layer` (tab hold), `apps_layer` (ralt), `bookmarks_layer` (prnt), `open_layer`, `search_layer`, `replace_layer`, `seek_n_select_layer`, `num_sym_layer`, `lang_layer`
+  - Modifier layers: `mod_key_layer` (homerow), `mod_physical_layer` (physical keys)
 
 ### Templates (templates.kbd)
 
@@ -138,12 +172,11 @@ Key templates used throughout:
 - `t! toggle_layer`, `t! toggle_mod_layer`, `t! toggle_mod_2layer` — layer activation patterns
 - `t! alt_char <letter>` — Spanish character composition (double-tap for accents)
 - `t! 2x <action>` / `t! 3x <action>` — tap-dance for double/triple press
-- `t! sft_switch <base> <lsft> <rsft>` — **DEPRECATED** (no longer used; replaced by layer variants)
 
 ### Conventions
 
-- **Actions naming**: `action_<name>` in `actions_*.iface.kbd`, `<app>_action_<name>` in per-app files.
-- **`~` prefix** (tilde before `action_`): `~action_tab_next` reverses app priority in switch conditions — apps are checked in reverse order. Allows alternate behavior when apps overlap (e.g. nvim inside tmux).
+- **Actions naming**: `action_<name>` in `actions_*.iface.kbd`, `<app>_action_<name>` in per-app files. The template uses `app_action_<name>`.
+- **`~` prefix** (tilde before `action_`): `~action_tab_next` reverses app priority in switch conditions — apps are checked in reverse order. Allows alternate behavior when apps overlap (e.g. editor inside a terminal multiplexer).
 - **`!` prefix** has different meanings depending on context:
   - **Within action name** (`action_!lctl+a`): action triggered by physical lctl key (vs homerow mod)
   - **As layer prefix** (`!lctl_layer`, `!lalt_layer`, `!lmet_layer`): layer for physical modifier key (vs homerow mod)
@@ -152,6 +185,7 @@ Key templates used throughout:
   - lsft variant: `action_lsft+new`
   - rsft variant: `action_rsft+new`
   - Example in combos: `action_lctl+t`, `action_lctl+lsft+t`, `action_lctl+rsft+t`
-  - Variants are now distributed across layer variants (base_layer, base+lsft_layer, base+rsft_layer) instead of using sft_switch
+  - Variants are distributed across layer variants (base_layer, base+lsft_layer, base+rsft_layer)
 - **`;;@iface@` tag**: Marks lines managed by sync scripts — don't manually edit the switch conditions.
 - **`;; ""`**: Vim fold markers (used because `;;` gets dimmed in nvim after `[`).
+- **`___TO_SET___` comment prefix**: Marks actions in the template that have no sensible default and must be explicitly implemented per app.
