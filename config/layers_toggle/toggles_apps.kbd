@@ -1,6 +1,0 @@
-(defvar
-  ;; Apps layer
-  toggle_apps_layer                  (t! toggle_layer             apps_layer)
-  toggle_apps+lsft_layer             (t! toggle_mod_layer   lsft  apps+lsft_layer)
-  toggle_apps+rsft_layer             (t! toggle_mod_layer   rsft  apps+rsft_layer)
-)

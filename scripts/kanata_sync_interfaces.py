@@ -81,7 +81,7 @@ CLOSE_PAREN_RE = re.compile(r"^\s*\)")
 # Excludes comments (;), open-parens, and blank lines.
 VAR_RE = re.compile(r"^\s*([^\s;(][^\s]*)\s")
 
-IFACE_PRIORITY_RE = re.compile(r"^(\w+)(?:\.\d+)?$")
+IFACE_PRIORITY_RE = re.compile(r"^([\w!|]+)(?:\.\d+)?$")
 
 REVERSE_ACTION_FLAG = "~"
 

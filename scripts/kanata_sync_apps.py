@@ -72,9 +72,13 @@ VK_LINE_RE = re.compile(r"\(\(input virtual vk_")
 
 # Matches the interface name and optional priority from a per-app filename
 # after stripping the <app>_ prefix, e.g.:
-#   "omni.kbd"       -> iface="omni", priority=None
-#   "groups.1.kbd"   -> iface="groups", priority="1"
-IFACE_PRIORITY_RE = re.compile(r"^(\w+)(?:\.(\d+))?\.kbd$")
+#   "omni.kbd"           -> iface="omni", priority=None
+#   "groups.1.kbd"       -> iface="groups", priority="1"
+#   "!lctl|select.kbd"   -> iface="!lctl|select", priority=None
+# "!" and "|" are part of interface names: an interface reachable only while
+# a physical modifier is held shares that modifier's file, named
+# "<!mod>|<domain>" (see the layers/ and actions/ naming conventions).
+IFACE_PRIORITY_RE = re.compile(r"^([\w!|]+)(?:\.(\d+))?\.kbd$")
 
 
 def _write_if_changed(path: Path, content: str) -> None:
@@ -151,10 +155,14 @@ def iface_kanata_file(
 
     Copies all lines up to and including the @iface@ marker, then
     appends:
-      - Include statements for global_*.kbd files.
-      - Include statements for actions_*.iface.kbd files.
       - A defvirtualkeys block with one vk_<app> per detected app.
       - Include statements for each per-app action file.
+
+    Note that the includes for the global and actions_*.iface.kbd files are
+    NOT generated: they live above the @iface@ marker and are maintained by
+    hand, which is what keeps load order under your control. Adding a new
+    interface file therefore means adding its (include ...) line yourself —
+    forgetting to leaves the file on disk but invisible to kanata.
 
     Args:
         lines: Original kanata.kbd content as a list of lines (with newlines).

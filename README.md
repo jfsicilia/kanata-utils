@@ -11,33 +11,33 @@ Each app gets a subdirectory under `actions/` containing per-interface action fi
 ## Repository Structure
 
 ```
-config/       base kanata configuration (deploy to ~/.config/kanata/)
-scripts/      sync tools (deploy to ~/bin/ or any PATH location)
+scripts/      sync tools (installed to ~/.local/bin)
 service/      systemd user service file
-mappings/     key mapping reference docs
 ```
+
+The kanata configuration itself is **not** part of this repo — keep it in its
+own repo and link it into place. These tools only read and rewrite whatever
+lives at `~/.config/kanata`.
 
 ## Installation
 
-1. **Copy the base config:**
+1. **Link your kanata config** (do this first — nothing here deploys a config):
 
    ```bash
-   cp -r config/. ~/.config/kanata/
+   ln -s /path/to/your-kanata-config ~/.config/kanata
    ```
 
-2. **Install the sync scripts** (they must be in your PATH):
+2. **Run the installer** — copies the sync scripts to `~/.local/bin` and the
+   systemd user service into place:
 
    ```bash
-   cp scripts/kanata_sync*.py scripts/kanata_sync*.sh ~/bin/
-   chmod +x ~/bin/kanata_sync*
+   ./install.sh
    ```
 
-3. **Install the systemd service:**
+3. **Enable the service:**
 
    ```bash
-   systemctl --user enable ./service/kanata.service
-   systemctl --user daemon-reload
-   systemctl --user start kanata.service
+   systemctl --user enable --now kanata.service
    ```
 
 4. **Verify it's running:**
@@ -51,17 +51,19 @@ mappings/     key mapping reference docs
 
 ## Adding a New App
 
-1. **Copy the template:**
+1. **Create the app directory** with at least a defs file:
 
    ```bash
-   cp -r ~/.config/kanata/actions/app ~/.config/kanata/actions/myapp
+   mkdir -p ~/.config/kanata/actions/myapp
+   printf '(defvar\n)\n' > ~/.config/kanata/actions/myapp/myapp_defs.kbd
    ```
 
-2. **Rename all files** — replace the `app_` prefix with your app name:
+2. **Generate the per-interface files** — this registers `vk_myapp` and fills
+   each `myapp_<iface>.kbd` with commented placeholders for every action:
 
    ```bash
-   cd ~/.config/kanata/actions/myapp
-   for f in app_*.kbd; do mv "$f" "myapp${f#app}"; done
+   kanata_sync_apps.py -f
+   kanata_sync_all_apps_interfaces.sh -f
    ```
 
 3. **Implement actions** — open each `myapp_*.kbd` file. Commented-out lines are placeholders; uncomment and fill in the action:

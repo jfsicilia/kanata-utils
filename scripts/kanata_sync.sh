@@ -12,4 +12,5 @@ set -euo pipefail
 echo "=================== kanata_sync.sh ==================="
 kanata_sync_apps.py -f
 kanata_sync_all_apps_interfaces.sh "$@"
+kanata_gen_help.py
 echo "======================================================"
