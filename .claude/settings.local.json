@@ -12,7 +12,10 @@
       "Bash(./scripts/kanata_sync.sh:*)",
       "Bash(systemctl:*)",
       "Bash(python3 *)",
-      "Bash(git -C /home/juan/tmp/kanata/kanata status --short)"
+      "Bash(git -C /home/juan/tmp/kanata/kanata status --short)",
+      "Bash(find / -iname \"nvim_domains*\")",
+      "Bash(find / -iname \"*.hlp\")",
+      "Bash(git -C ~/.local/share/kwanata status)"
     ]
   }
 }

@@ -82,6 +82,8 @@ ROOT = Path.home() / ".config" / "kanata"
 ACTIONS_DIR = ROOT / "actions"
 HELP_DIR = Path.home() / ".local" / "share" / "kwanata" / "help"
 
+COMBOS_REMOVABLE_PREFIXES = ["action_", "help+"]
+
 # ── tokenizer / parser ──────────────────────────────────────────────────────
 #
 # A tiny reader for the kanata subset used under actions/: parenthesized
@@ -743,16 +745,15 @@ def combo_for(action_name: str) -> str:
             stripped), e.g. "action_omni+c+h" or "action_omni".
 
     Returns:
-        The "+"-separated path (after "action_") rendered as
-        " + "-separated text: "action_omni+c+h" -> "omni + c + h". A bare
-        "action_X" with no "+" at all (X already established as its own
-        layer, e.g. "action_omni" -> "omni") is its layer's synthetic
-        self-combo, "X + X" (see layer_of).
+        The "+"-separated path rendered as
+        " + "-separated text: "action_omni+c+h" -> "omni + c + h".
+        Prefixes in COMBOS_REMOVABLE_PREFIXES will be removed from
+        action_name
     """
-    body = action_name.removeprefix("action_")
-    if "+" not in body:
-        return f"{body} + {body}"
-    return " + ".join(body.split("+"))
+    combo = action_name
+    for prefix in COMBOS_REMOVABLE_PREFIXES:
+        combo.removesuffix(prefix)
+    return " + ".join(combo.split("+"))
 
 
 def fsafe(key: str) -> str:
