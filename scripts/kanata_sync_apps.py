@@ -21,7 +21,7 @@ actions/chrome/) for app-specific action files
 App priority per interface is controlled by the optional numeric index in
 the filename (e.g. app_groups.1.kbd = highest priority for groups
 interface). Lower numbers come first in switch conditions; files without
-an index default to 0.
+an index are checked last, after every app that does set a priority.
 
 Usage:
   # Interactive (asks for confirmation before writing):
@@ -40,6 +40,11 @@ import sys
 from pathlib import Path
 
 KANATA_EXT = "kbd"
+
+# Sort key used for per-app files with no explicit priority index. Must sort
+# after every explicit priority, so an app that sets a priority always wins
+# over one that doesn't, regardless of the explicit value chosen.
+NO_PRIORITY = sys.maxsize
 
 DEFAULT_KANATA_FOLDER = Path.home() / ".config" / "kanata"
 DEFAULT_KANATA_FILE = DEFAULT_KANATA_FOLDER / "kanata.kbd"
@@ -130,7 +135,7 @@ def find_apps(
 
             # Pick the interface name and the priority from the filename
             interface = m.group(1)
-            priority: int = int(m.group(2)) if m.group(2) else -1
+            priority: int = int(m.group(2)) if m.group(2) else NO_PRIORITY
 
             # Store implementation for that interface.
             if interface not in iface2app:
