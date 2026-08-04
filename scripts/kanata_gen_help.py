@@ -752,7 +752,7 @@ def combo_for(action_name: str) -> str:
     """
     combo = action_name
     for prefix in COMBOS_REMOVABLE_PREFIXES:
-        combo.removesuffix(prefix)
+        combo = combo.removeprefix(prefix)
     return " + ".join(combo.split("+"))
 
 

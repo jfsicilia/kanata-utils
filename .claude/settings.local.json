@@ -15,7 +15,8 @@
       "Bash(git -C /home/juan/tmp/kanata/kanata status --short)",
       "Bash(find / -iname \"nvim_domains*\")",
       "Bash(find / -iname \"*.hlp\")",
-      "Bash(git -C ~/.local/share/kwanata status)"
+      "Bash(git -C ~/.local/share/kwanata status)",
+      "Read(//home/juan/settings/linux/dotfiles/kanata-cfg/actions/dolphin/**)"
     ]
   }
 }
