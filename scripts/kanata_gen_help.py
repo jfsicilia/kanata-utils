@@ -705,6 +705,16 @@ def is_real(expr) -> bool:
 
 _KNOWN_PREFIXES = ("folder_", "action_")
 
+# Marks the boundary between a help entry's label and its trailing "(detail)"
+# text — e.g. "Session Next \x1f(A-b ()" — so kwanata_help_window's consumer
+# doesn't have to guess it by counting parens. That guess breaks whenever the
+# detail itself contains literal "(" / ")" (e.g. a macro that types S-9/S-0,
+# which render as those very characters — see _SHIFT_SYMBOL), so the two
+# sides split on this marker instead, which never appears in generated label
+# or detail text. Paired with kwanata_help_window.py's own
+# _DETAIL_MARKER — keep both in sync if this ever changes.
+_DETAIL_MARKER = "\x1f"
+
 
 def label_for(chain: list["Node"], app: str | None) -> str:
     """The human-readable label for a help entry.
@@ -944,7 +954,7 @@ def generate_layer(
             return None
         detail = render_terminal(terminal)
         label = label_for(chain, app)
-        return f"{label} ({detail})" if detail else label
+        return f"{label} {_DETAIL_MARKER}({detail})" if detail else label
 
     global_entries: list[tuple[str, str]] = []
     for action_name, combo, global_resolved, _app_resolved in per_action:

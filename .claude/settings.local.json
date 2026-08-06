@@ -16,7 +16,12 @@
       "Bash(find / -iname \"nvim_domains*\")",
       "Bash(find / -iname \"*.hlp\")",
       "Bash(git -C ~/.local/share/kwanata status)",
-      "Read(//home/juan/settings/linux/dotfiles/kanata-cfg/actions/dolphin/**)"
+      "Read(//home/juan/settings/linux/dotfiles/kanata-cfg/actions/dolphin/**)",
+      "Read(//home/juan/.local/share/kwanata/help/**)",
+      "Read(//home/juan/settings/linux/dotfiles/kanata-cfg/actions/**)",
+      "Read(//home/juan/settings/linux/dotfiles/kanata-cfg/actions/tmux/**)",
+      "Bash(git -C /home/juan/workarea/projects/kwanata status --short)",
+      "Bash(git -C /home/juan/workarea/projects/kanata-utils status --short)"
     ]
   }
 }
