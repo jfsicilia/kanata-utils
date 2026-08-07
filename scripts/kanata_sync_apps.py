@@ -11,10 +11,11 @@ actions/chrome/) for app-specific action files
      - Adds include statements for each per-app action file.
 
   2. Regenerates the per-app switch conditions inside each actions_*.iface.kbd:
-     - For each @iface@-tagged action, inserts ((input virtual vk_<app>))
-       conditions for apps that implement that action.
-     - Actions prefixed with ~ get the app order reversed, enabling
-       alternate priority when apps overlap (e.g. app inside tmux).
+     - For each @iface@-tagged action, inserts a pair of nested switches:
+       one branch (taken when vk_apps_sort_desc is active) lists apps in
+       normal priority order, the other (default case) lists them reversed.
+       This lets the running config flip app priority at runtime instead of
+       baking a fixed order into the file.
   3. It add actions in actions_*.iface.kbd that are missing in the per-app
      actions files.
 
@@ -57,11 +58,21 @@ ACTION_PREFIX = "action_"
 
 # Matches an @iface@-tagged action definition in an interface file, e.g.:
 #   action_lctl+a (t! unmod_all (switch ;;@iface@
-#   ~action_tab_next (t! unmod_all (switch ;;@iface@
-IFACE_ACTION_RE = re.compile(r"^\s*(~?action_[^\s]+)\s.*@iface@.*")
+IFACE_ACTION_RE = re.compile(r"^\s*(action_[^\s]+)\s.*@iface@.*")
 
-REVERSE_ACTION_FLAG = "~"
-ACTION_END = ")"
+# Virtual key checked at runtime to pick app priority order: normal priority
+# order when active, reversed when not. Generated switch conditions branch
+# on it instead of baking a fixed order into the file (see sync_interface_actions).
+SORT_DESC_VK = "vk_apps_sort_desc"
+
+# Matches the genuine default/fallback case of an @iface@ switch, e.g.:
+#   () C-tab break
+#   ()  $clipboard_history break  ;; Clipboard history
+# Excludes the generated "() (switch ..." wrapper that opens the reversed-
+# order branch, which also starts with "()" but isn't a real fallback case.
+DEFAULT_CASE_RE = re.compile(
+    r"^\s*\(\)\s+(?!\(switch\b)(?P<body>.*?)\s*break\s*(?P<comment>;;.*)?$"
+)
 
 # Matches an app-prefixed action in an app file, e.g.:
 #   app_action_tab_next  (macro esc ...)
@@ -70,10 +81,6 @@ APP_ACTION_RE = re.compile(r"^\s*(\w+)_action_(.+?)\s")
 
 # Matches the @iface@ section marker in kanata.kbd.
 IFACE_SECTION_RE = re.compile(r";;\s+@iface@")
-
-# Matches a virtual key input condition line, e.g.:
-#   ((input virtual vk_app)) $app_action_tab_next break
-VK_LINE_RE = re.compile(r"\(\(input virtual vk_")
 
 # Matches the interface name and optional priority from a per-app filename
 # after stripping the <app>_ prefix, e.g.:
@@ -249,30 +256,36 @@ def sync_interface_actions(
 ) -> list[str]:
     """Regenerate switch conditions in a single shared action file.
 
-    For each @iface@-tagged action, replaces the per-app virtual key
-    conditions with freshly generated ones based on which apps actually
-    implement each action in this interface.
+    For each @iface@-tagged action, replaces the switch body with a pair of
+    nested switches: one branch, taken when vk_apps_sort_desc is active,
+    lists apps in normal priority order; the other (default case) lists them
+    reversed. This lets the running config flip app priority at runtime.
 
-    Actions prefixed with ~ use reversed app order.
+    The existing block (whether still in the old flat single-order form, or
+    already in the new nested form from a previous sync) is located by
+    tracking paren balance from the tagged line, so this is idempotent
+    either way. The genuine default/fallback case inside it (e.g.
+    "() C-tab break") is extracted and reused verbatim in both branches.
 
     Args:
         interface_file: Path to the actions_*.iface.kbd file.
         interface_name: Name of the interface (e.g. "omni", "panes").
-        per_interface: Dict from find_apps with per-interface app lists.
+        iface2app: Dict from find_apps with per-interface app lists.
         actions_folder: Path to the actions folder (parent of app subdirs).
 
     Returns:
         List of output lines (with newlines) forming the updated action file.
     """
-    apps = iface2app.get(interface_name, [])
-
-    # Build ordered app lists for normal and reversed
-    non_reversed_apps = [(a, f) for a, f, _ in apps]
-    reversed_apps = non_reversed_apps[::-1]
+    # Ascending priority order: lowest priority number (highest priority)
+    # first — the convention used everywhere else (see NO_PRIORITY). This is
+    # the default (vk_apps_sort_desc inactive) branch; its reverse — highest
+    # priority number first — is the vk_apps_sort_desc-active branch.
+    asc_apps = [(a, f) for a, f, _ in iface2app.get(interface_name, [])]
+    desc_apps = asc_apps[::-1]
 
     # Load implemented actions for each app in this interface
     app_actions: dict[str, set[str]] = {}
-    for app, filename in non_reversed_apps:
+    for app, filename in asc_apps:
         app_actions[app] = load_app_actions(app, filename, actions_folder)
 
     lines = interface_file.read_text().splitlines(keepends=True)
@@ -289,38 +302,58 @@ def sync_interface_actions(
             continue
 
         # ---- Process iface action block ----
-        action_name = m.group(1)  # action_lctl+b or ~action_lctl+b
-        if action_name.startswith(REVERSE_ACTION_FLAG):
-            short_name = action_name[
-                len(REVERSE_ACTION_FLAG) + len(ACTION_PREFIX) :
-            ]  # lctl+b
-            apps = reversed_apps
-        else:
-            short_name = action_name[len(ACTION_PREFIX) :]  # lctl+b
-            apps = non_reversed_apps
+        action_name = m.group(1)  # action_lctl+b
+        short_name = action_name[len(ACTION_PREFIX) :]  # lctl+b
 
         out.append(line)
         i += 1
 
-        # Skip old vk_* lines
-        while i < len(lines) and (VK_LINE_RE.search(lines[i]) or not line.strip()):
+        # Consume the rest of the block by paren balance (works whether it's
+        # still the old flat form or already the new nested form), capturing
+        # the genuine default case and the exact closing line along the way.
+        depth = line.count("(") - line.count(")")
+        default_line: str | None = None
+        block: list[str] = []
+        while i < len(lines) and depth > 0:
+            cur = lines[i]
+            depth += cur.count("(") - cur.count(")")
+            if default_line is None:
+                dm = DEFAULT_CASE_RE.match(cur)
+                if dm:
+                    comment = dm.group("comment")
+                    default_line = (
+                        f"() {dm.group('body')} break"
+                        f"{'  ' + comment if comment else ''}\n"
+                    )
+            block.append(cur)
             i += 1
 
-        # Insert regenerated per-app bindings
-        for app, _ in apps:
-            if short_name in app_actions.get(app, set()):
-                out.append(
-                    f"    ((input virtual vk_{app})) ${app}_{ACTION_PREFIX}{short_name} break\n"
-                )
+        if default_line is None:
+            raise ValueError(
+                f"{interface_file}: no default '() ... break' case found "
+                f"for {action_name}"
+            )
+        closing_line = block[-1] if block else ")\n"
 
-        # Copy all until action definition ends line. It usually copies
-        # default binding of action:  () XX break / () _ break
-        while i < len(lines):
-            out.append(lines[i])
-            line = lines[i]
-            i += 1
-            if line.strip().startswith(ACTION_END):
-                break
+        base_indent = line[: len(line) - len(line.lstrip(" "))]
+        wrap_indent = base_indent + "  "
+        item_indent = wrap_indent + "  "
+
+        for header, ordered_apps in (
+            (f"((input virtual {SORT_DESC_VK}))", desc_apps),
+            ("()", asc_apps),
+        ):
+            out.append(f"{wrap_indent}{header} (switch \n")
+            for app, _ in ordered_apps:
+                if short_name in app_actions.get(app, set()):
+                    out.append(
+                        f"{item_indent}((input virtual vk_{app})) "
+                        f"${app}_{ACTION_PREFIX}{short_name} break\n"
+                    )
+            out.append(f"{item_indent}{default_line}")
+            out.append(f"{wrap_indent}) break\n")
+
+        out.append(closing_line)
 
     return out
 

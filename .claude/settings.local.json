@@ -21,7 +21,10 @@
       "Read(//home/juan/settings/linux/dotfiles/kanata-cfg/actions/**)",
       "Read(//home/juan/settings/linux/dotfiles/kanata-cfg/actions/tmux/**)",
       "Bash(git -C /home/juan/workarea/projects/kwanata status --short)",
-      "Bash(git -C /home/juan/workarea/projects/kanata-utils status --short)"
+      "Bash(git -C /home/juan/workarea/projects/kanata-utils status --short)",
+      "Bash(rm -rf __TRACKED_VAR__/kanata_fix_test)",
+      "Bash(mkdir -p __TRACKED_VAR__/kanata_fix_test)",
+      "Bash(cp -r ~/.config/kanata/. __TRACKED_VAR__/kanata_fix_test/)"
     ]
   }
 }

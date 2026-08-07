@@ -99,14 +99,21 @@ Each app has a virtual key (`vk_<app>`) pressed by external software when the ap
 
 ```lisp
 action_tab_next (t! unmod_all (switch ;;@iface@
-  ((input virtual vk_myapp)) $myapp_action_tab_next break
-  ((input virtual vk_otherapp)) $otherapp_action_tab_next break
-  () C-tab break   ;; default fallback
+  ((input virtual vk_apps_sort_desc)) (switch
+    ((input virtual vk_myapp)) $myapp_action_tab_next break
+    ((input virtual vk_otherapp)) $otherapp_action_tab_next break
+    () C-tab break   ;; default fallback
+  ) break
+  () (switch
+    ((input virtual vk_otherapp)) $otherapp_action_tab_next break
+    ((input virtual vk_myapp)) $myapp_action_tab_next break
+    () C-tab break   ;; default fallback
+  ) break
 ))
 ```
 
 - **Priority**: Per-interface, controlled by the optional index in the per-app filename. `myapp_groups.1.kbd` (priority 1) beats `otherapp_groups.4.kbd` (priority 4). Lower number = checked first.
-- **Reversed actions**: `~action_<name>` checks apps in reverse priority order, enabling alternate behavior when apps overlap (e.g. an editor inside a terminal multiplexer). Currently used in `actions_groups.iface.kbd`.
+- **Runtime sort order**: Every `;;@iface@` action is wrapped in a pair of nested switches keyed on the `vk_apps_sort_desc` virtual key — one branch lists apps in normal priority order, the other (default case) lists them reversed, so the live config can flip app priority without a resync. `kanata_sync_apps.py` locates the existing block by paren-balance (works whether it's still the old flat single-order form or already the new nested form) and regenerates both branches from the per-app priority files.
 - App files can define **app-specific variables** (e.g. a prefix key) and **app-specific actions** not in the shared interface — both are preserved by the sync scripts. Extra vars go in the alphabetically-first per-app file (`<app>_defs.kbd`).
 
 ### Sync Workflow
@@ -142,7 +149,6 @@ Key templates used throughout:
 ### Conventions
 
 - **Actions naming**: `action_<name>` in `actions_*.iface.kbd`, `<app>_action_<name>` in per-app files. The template uses `app_action_<name>`.
-- **`~` prefix** (tilde before `action_`): `~action_tab_next` reverses app priority in switch conditions — apps are checked in reverse order. Allows alternate behavior when apps overlap (e.g. editor inside a terminal multiplexer).
 - **`!` prefix** has different meanings depending on context:
   - **Within action name** (`action_!lctl+a`): action triggered by physical lctl key (vs homerow mod)
   - **As layer prefix** (`!lctl_layer`, `!lalt_layer`, `!lmet_layer`): layer for physical modifier key (vs homerow mod)

@@ -51,8 +51,7 @@ DEFAULT_ACTIONS_FOLDER = Path.home() / ".config" / "kanata" / "actions"
 
 # Matches an @iface@-tagged action in actions.kbd, e.g.:
 #   action_lctl+a (t! unmod_all (switch ;;@iface@
-#   ~action_tab_next (t! unmod_all (switch ;;@iface@
-ACTION_RE = re.compile(r"^\s*(~?action_[^\s]+).*@iface@")
+ACTION_RE = re.compile(r"^\s*(action_[^\s]+).*@iface@")
 
 ACTIONS_START_RE = re.compile(r"^\s*;;\s*@start@")
 
@@ -82,8 +81,6 @@ CLOSE_PAREN_RE = re.compile(r"^\s*\)")
 VAR_RE = re.compile(r"^\s*([^\s;(][^\s]*)\s")
 
 IFACE_PRIORITY_RE = re.compile(r"^([\w!|]+)(?:\.\d+)?$")
-
-REVERSE_ACTION_FLAG = "~"
 
 TO_SET_PREFIX = "___TO_SET___"
 TO_SET_PREFIX_RE = re.compile(r".*___TO_SET___.*")
@@ -558,8 +555,7 @@ def process_actions(
             i = i + 1
             continue
 
-        # action_ or ~action_ are treated the same way.
-        action = m.group(1).lstrip(REVERSE_ACTION_FLAG)
+        action = m.group(1)
         actions.append(action)
         if action in actions_comments:
             actions_comments[action].extend(comments)
@@ -568,8 +564,6 @@ def process_actions(
 
         comments = []
         i = i + 1
-    # Get rid of possible duplicates (actions & ~action) but keep the order.
-    actions = list(dict.fromkeys(actions))
     return gen_app_actions(
         app, actions, actions_comments, app_actions, extra_vars, prelude
     )

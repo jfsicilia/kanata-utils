@@ -21,7 +21,6 @@ override what is hardcoded here. All of it is discovered by parsing the
 .kbd files under actions/, following this repo's naming convention:
 
   - A root action is a top-level (defvar ...) entry named "action_<path>"
-    or "~action_<path>" (the "~" is a sync-tooling flag, irrelevant here)
     — e.g. "action_omni+c", "action_domains+a+a". The "<path>" (everything
     after "action_") is a "+"-separated list of keys, and it doubles as
     both the layer the action lives in and the combo you'd show in the
@@ -40,6 +39,12 @@ override what is hardcoded here. All of it is discovered by parsing the
     "(switch ((input virtual vk_<app>)) ... () <default>)" form that picks
     one branch per app (see _unwrap_plumbing) — discover_apps() reads that
     switch once, per root action, to find out which apps it distinguishes.
+    That switch is itself commonly wrapped one level deeper in a
+    "(switch ((input virtual vk_apps_sort_desc)) <apps in priority order>
+    () <apps reversed>)" pair — kanata_sync_apps.py generates this to let
+    the live config flip per-app priority at runtime. Both branches name
+    the same apps, just reordered, so it's peeled as plumbing (see
+    _sort_desc_branch) before app discovery/resolution ever look at it.
 
   - From a chosen switch branch onward, the config is expected to route
     through a chain of plain "$some_descriptive_name" variable references
@@ -58,7 +63,7 @@ HOW IT'S BUILT, END TO END (see main())
      parse_program) — real parsing, not regex block-slicing.
   2. Flatten every (defvar ...) form, across every file, into one
      {name: raw_value} lookup table (var_table).
-  3. Collect every root "action_*"/"~action_*" defvar, wherever it lives
+  3. Collect every root "action_*" defvar, wherever it lives
      (all_root_actions).
   4. From those root names alone, derive the full set of layers that need
      a help page — a name's path and every prefix of it (discover_layers).
@@ -216,8 +221,8 @@ def var_table() -> dict[str, object]:
     definition encountered (in sorted file-path order) wins.
 
     Returns:
-        Mapping from a defvar's name (with any leading "~" stripped) to
-        its parsed (but not yet plumbing-unwrapped) value.
+        Mapping from a defvar's name to its parsed (but not yet
+        plumbing-unwrapped) value.
     """
     global _var_table
     if _var_table is None:
@@ -225,7 +230,7 @@ def var_table() -> dict[str, object]:
         for path in sorted(ACTIONS_DIR.rglob("*.kbd")):
             forms = parse_program(path.read_text())
             for name, value in _iter_defvar_pairs(forms):
-                table.setdefault(name.lstrip("~"), value)
+                table.setdefault(name, value)
         _var_table = table
     return _var_table
 
@@ -234,12 +239,12 @@ def deref(name: str) -> str:
     """Strip a variable reference down to its bare name.
 
     Args:
-        name: A reference token, e.g. "$foo" or "$~foo".
+        name: A reference token, e.g. "$foo".
 
     Returns:
         The bare name, e.g. "foo".
     """
-    return name.lstrip("$").lstrip("~")
+    return name.lstrip("$")
 
 
 # ── rendering primitives ─────────────────────────────────────────────────────
@@ -449,6 +454,33 @@ def _switch_branch_app(condition: list) -> str | None:
 
 _TEMPLATE_CALL_HEADS = ("t!", "template-expand")
 
+# Virtual key kanata_sync_apps.py checks to pick app priority order at
+# runtime: normal order when active, reversed when not (see SORT_DESC_VK
+# there). The switch that branches on it is pure plumbing here — both of
+# its branches name the same apps, just reordered — so it's peeled the
+# same way a template-call wrapper is, before app discovery/resolution
+# ever look at what's inside.
+SORT_DESC_APP = "apps_sort_desc"
+
+
+def _sort_desc_branch(expr):
+    """If `expr` is the vk_apps_sort_desc order-wrapper switch, peel it.
+
+    Args:
+        expr: A parsed value, as found in var_table() or partway through
+            _unwrap_plumbing/discover_apps.
+
+    Returns:
+        Either branch's value (they name the same apps, just reordered, so
+        either is equivalent for discovery/resolution purposes) if `expr`
+        is that wrapper switch; None otherwise.
+    """
+    if not (isinstance(expr, list) and head(expr) == "switch" and len(expr) >= 3):
+        return None
+    if _switch_branch_app(expr[1]) != SORT_DESC_APP:
+        return None
+    return expr[2]
+
 
 def _unwrap_plumbing(expr, app):
     """Peel structural wrappers off a value until a "real" shape is reached.
@@ -462,14 +494,15 @@ def _unwrap_plumbing(expr, app):
     Returns:
         `expr` with every "(t! TEMPLATE ... LAST)"/"(template-expand
         TEMPLATE ... LAST)" wrapper peeled (kanata accepts either spelling
-        for invoking a template) and every "(switch ...)" replaced by the
-        single branch matching `app` (falling back to the "()" catch-all
-        if no branch matches). This is pure structural plumbing — it never
-        becomes a node of its own in a resolution chain, just a way of
-        getting from one def's raw value to whatever it actually points at
-        for the app being resolved. Stops as soon as what's left is
-        neither shape: a bare atom (a literal, or a "$..." reference for
-        the caller to follow) or an unrecognized call
+        for invoking a template), every vk_apps_sort_desc order-wrapper
+        peeled (see _sort_desc_branch), and every remaining "(switch ...)"
+        replaced by the single branch matching `app` (falling back to the
+        "()" catch-all if no branch matches). This is pure structural
+        plumbing — it never becomes a node of its own in a resolution
+        chain, just a way of getting from one def's raw value to whatever
+        it actually points at for the app being resolved. Stops as soon as
+        what's left is neither shape: a bare atom (a literal, or a "$..."
+        reference for the caller to follow) or an unrecognized call
         (macro/cmd/multi/push-msg/...).
     """
     while isinstance(expr, list):
@@ -478,6 +511,10 @@ def _unwrap_plumbing(expr, app):
             if len(expr) < 2:
                 return expr
             expr = expr[-1]
+            continue
+        branch = _sort_desc_branch(expr)
+        if branch is not None:
+            expr = branch
             continue
         if h == "switch":
             chosen = None
@@ -598,18 +635,26 @@ def discover_apps(root_value) -> set[str]:
     Returns:
         The set of app names (e.g. {"nvim", "obsidian"}) named in the
         root action's OWN top-level "(switch ...)" (peeling any
-        template-call wrapper first — see _TEMPLATE_CALL_HEADS). This is
-        the only place app discovery happens: nothing reached via a
-        further "$..." reference gets to introduce new apps of its own
-        (see _unwrap_plumbing's single-branch picking, which already
-        committed to one app by that point). Empty set if the root value
-        isn't a switch at all.
+        template-call wrapper and vk_apps_sort_desc order-wrapper first —
+        see _TEMPLATE_CALL_HEADS and _sort_desc_branch). This is the only
+        place app discovery happens: nothing reached via a further "$..."
+        reference gets to introduce new apps of its own (see
+        _unwrap_plumbing's single-branch picking, which already committed
+        to one app by that point). Empty set if the root value isn't a
+        switch at all.
     """
     expr = root_value
-    while isinstance(expr, list) and head(expr) in _TEMPLATE_CALL_HEADS:
-        if len(expr) < 2:
-            return set()
-        expr = expr[-1]
+    while isinstance(expr, list):
+        if head(expr) in _TEMPLATE_CALL_HEADS:
+            if len(expr) < 2:
+                return set()
+            expr = expr[-1]
+            continue
+        branch = _sort_desc_branch(expr)
+        if branch is not None:
+            expr = branch
+            continue
+        break
     if not (isinstance(expr, list) and head(expr) == "switch"):
         return set()
     apps: set[str] = set()
@@ -751,8 +796,8 @@ def combo_for(action_name: str) -> str:
     """The key-combo text shown for a root action, e.g. "omni + c + h".
 
     Args:
-        action_name: A root action's bare name (leading "~" already
-            stripped), e.g. "action_omni+c+h" or "action_omni".
+        action_name: A root action's bare name, e.g. "action_omni+c+h" or
+            "action_omni".
 
     Returns:
         The "+"-separated path rendered as
@@ -797,9 +842,8 @@ def all_root_actions() -> list[tuple[str, object, Path]]:
 
     Returns:
         A list of (action_name, raw_value, source_path) tuples, one per
-        top-level "action_..."/"~action_..." defvar found (leading "~"
-        stripped from action_name). Per-app override files never match
-        here — their own entries are named "<app>_action_...", not
+        top-level "action_..." defvar found. Per-app override files never
+        match here — their own entries are named "<app>_action_...", not
         "action_..." — so this naturally separates root actions from
         per-app overrides without needing a separate mechanism.
     """
@@ -807,9 +851,8 @@ def all_root_actions() -> list[tuple[str, object, Path]]:
     for path in sorted(ACTIONS_DIR.rglob("*.kbd")):
         forms = parse_program(path.read_text())
         for name, value in _iter_defvar_pairs(forms):
-            bare = name.lstrip("~")
-            if bare.startswith("action_"):
-                out.append((bare, value, path))
+            if name.startswith("action_"):
+                out.append((name, value, path))
     return out
 
 
