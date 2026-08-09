@@ -87,7 +87,7 @@ ROOT = Path.home() / ".config" / "kanata"
 ACTIONS_DIR = ROOT / "actions"
 HELP_DIR = Path.home() / ".local" / "share" / "kwanata" / "help"
 
-COMBOS_REMOVABLE_PREFIXES = ["action_", "help+"]
+COMBOS_REMOVABLE_PREFIXES = ["action_", "bare+"]
 
 # ── tokenizer / parser ──────────────────────────────────────────────────────
 #
@@ -548,7 +548,7 @@ class Node:
             this is always left at its default.
     """
 
-    __slots__ = ("name", "value", "child")
+    __slots__ = ("child", "name", "value")
 
     def __init__(self, name, value, child=None):
         self.name = name
