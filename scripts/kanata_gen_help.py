@@ -933,7 +933,10 @@ def app_override_file(app: str, top_layer: str) -> Path | None:
 
 
 def generate_layer(
-    layer: str, roots: list[tuple[str, object, Path]], known_layers: set[str]
+    layer: str,
+    roots: list[tuple[str, object, Path]],
+    known_layers: set[str],
+    written: set[Path],
 ) -> None:
     """Write the help/*.hlp file(s) for one layer.
 
@@ -943,6 +946,11 @@ def generate_layer(
         roots: Every root action, as returned by all_root_actions().
         known_layers: The full set of discovered layers, as returned by
             discover_layers().
+        written: Accumulator — every path this call writes gets added to
+            it, so main() can prune stale .hlp files left over from a
+            previous run (e.g. an app that used to have entries here only
+            via the global fallback, now removed) once every layer has
+            been (re)generated.
 
     Writes:
         help/global_<layer>.hlp with the layer's default entries, plus
@@ -1007,20 +1015,19 @@ def generate_layer(
 
     per_app_entries: dict[str, list[tuple[str, str]]] = {}
     for app in apps_seen:
-        for action_name, combo, global_resolved, app_resolved in per_action:
+        for action_name, combo, _global_resolved, app_resolved in per_action:
             resolved = app_resolved.get(app)
-            # Fall back to the global default not just when the app has no
-            # branch at all, but also when its own branch resolves to a
-            # not-implemented placeholder (e.g. a "NOTIFY: ... not
-            # implemented" push-msg) — an app's own explicit "not
-            # implemented" marker shouldn't hide a real global default
-            # that would otherwise apply.
-            chosen = (
-                resolved
-                if (resolved is not None and is_real(resolved[1]))
-                else global_resolved
-            )
-            text = entry_text(chosen, app)
+            # Only entries the app genuinely overrides go on its page — no
+            # falling back to the global default here (not even when the
+            # app's own branch resolves to a not-implemented placeholder,
+            # e.g. a "NOTIFY: ... not implemented" push-msg). kwanata's help
+            # window already shows the global page alongside an app's page
+            # whenever the app doesn't cover every action in scope, so
+            # baking the global entries into the app page here would just
+            # duplicate them.
+            if resolved is None or not is_real(resolved[1]):
+                continue
+            text = entry_text(resolved, app)
             if text is not None:
                 per_app_entries.setdefault(app, []).append((combo, text))
 
@@ -1031,7 +1038,9 @@ def generate_layer(
     width = max((len(f"**{c}**") for c, _ in global_entries), default=0)
     for combo, text in global_entries:
         lines.append(f"**{combo}**".ljust(width) + f" -- {text}")
-    (HELP_DIR / f"global_{fsafe(layer)}.hlp").write_text("\n".join(lines) + "\n")
+    global_path = HELP_DIR / f"global_{fsafe(layer)}.hlp"
+    global_path.write_text("\n".join(lines) + "\n")
+    written.add(global_path)
 
     top_layer = layer.split("+")[0]
     for app, entries in per_app_entries.items():
@@ -1044,18 +1053,28 @@ def generate_layer(
         width = max(len(f"**{c}**") for c, _ in entries)
         for combo, text in entries:
             lines.append(f"**{combo}**".ljust(width) + f" -- {text}")
-        (app_dir / f"{app}_{fsafe(layer)}.hlp").write_text("\n".join(lines) + "\n")
+        app_path = app_dir / f"{app}_{fsafe(layer)}.hlp"
+        app_path.write_text("\n".join(lines) + "\n")
+        written.add(app_path)
 
 
 def main():
     """Regenerate help/ from scratch: discover every layer under actions/
-    and write its .hlp file(s)."""
+    and write its .hlp file(s), then remove any previously-generated .hlp
+    file this run didn't (re)write — e.g. an app page that used to exist
+    only via the global fallback and now has no genuine override left."""
     HELP_DIR.mkdir(exist_ok=True)
     roots = all_root_actions()
     known_layers = discover_layers(roots)
+    written: set[Path] = set()
     for layer in sorted(known_layers):
-        generate_layer(layer, roots, known_layers)
+        generate_layer(layer, roots, known_layers, written)
         print(f"generated {layer}")
+
+    existing = set(HELP_DIR.glob("*.hlp")) | set(HELP_DIR.glob("*/*.hlp"))
+    for stale in sorted(existing - written):
+        stale.unlink()
+        print(f"removed stale {stale.relative_to(HELP_DIR)}")
 
 
 if __name__ == "__main__":
