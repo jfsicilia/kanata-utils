@@ -35,16 +35,23 @@ override what is hardcoded here. All of it is discovered by parsing the
     and every prefix of its "+"-path is a real layer that needs a page.
 
   - Per-app overrides live in actions/<app>/<app>_<layer>*.kbd, as defvars
-    named "<app>_action_<path>". A root action's own value is typically a
-    "(switch ((input virtual vk_<app>)) ... () <default>)" form that picks
-    one branch per app (see _unwrap_plumbing) — discover_apps() reads that
-    switch once, per root action, to find out which apps it distinguishes.
-    That switch is itself commonly wrapped one level deeper in a
-    "(switch ((input virtual vk_apps_sort_desc)) <apps in priority order>
-    () <apps reversed>)" pair — kanata_sync_apps.py generates this to let
-    the live config flip per-app priority at runtime. Both branches name
-    the same apps, just reordered, so it's peeled as plumbing (see
-    _sort_desc_branch) before app discovery/resolution ever look at it.
+    named "<app>_action_<path>". A root action's own value is a
+    "(t! Napp_action <path> <default> <app1> ... <appN>)" call (see
+    templates.kbd) — the app1..appN arguments ARE the set of apps it
+    distinguishes (discover_apps() just reads them off, see
+    _napp_action_call), and picking one app's value (or falling back to
+    <default>) is a straight lookup, no switch to walk (_unwrap_plumbing).
+    kanata_sync_apps.py keeps that app list in sync with which apps
+    actually implement the action; the live priority flip
+    (vk_apps_sort_desc) and everything else that used to be baked into a
+    per-action switch now lives once, in the template itself, so this
+    script never has to see it — there is no more @iface@-tagged switch
+    anywhere under actions/, and no code here parses one. A plain
+    "(switch ...)" can still appear for something that isn't per-app
+    dispatch at all (e.g. walk_through_apps, keyed on a state virtual key
+    rather than an app one) — the generic switch-walking branch of
+    _unwrap_plumbing/discover_apps handles that case, unrelated to
+    Napp_action.
 
   - From a chosen switch branch onward, the config is expected to route
     through a chain of plain "$some_descriptive_name" variable references
@@ -117,7 +124,7 @@ class ParseError(Exception):
     """Raised by parse_program() on malformed (unbalanced-paren) input."""
 
 
-def parse_program(text: str) -> list:
+def parse_program(text: str) -> list[str | list]:
     """Parse kanata source into nested Python lists/atoms.
 
     Args:
@@ -136,7 +143,7 @@ def parse_program(text: str) -> list:
     pos = 0
     forms = []
 
-    def parse_one():
+    def parse_one() -> str | list:
         nonlocal pos
         tok = tokens[pos]
         if tok == "(":
@@ -158,12 +165,12 @@ def parse_program(text: str) -> list:
     return forms
 
 
-def is_atom(x) -> bool:
+def is_atom(x: str | list) -> bool:
     """True if `x` is a parsed atom (a str) rather than a nested list."""
     return isinstance(x, str)
 
 
-def head(expr) -> str | None:
+def head(expr: str | list) -> str | None:
     """The leading atom of a parsed list expression, if any.
 
     Args:
@@ -183,7 +190,7 @@ def head(expr) -> str | None:
 # ── variable table ───────────────────────────────────────────────────────────
 
 
-def _iter_defvar_pairs(forms: list):
+def _iter_defvar_pairs(forms: list[str | list]):
     """Yield every (name, value) pair defined across a file's top-level forms.
 
     Args:
@@ -191,17 +198,34 @@ def _iter_defvar_pairs(forms: list):
 
     Yields:
         (name, value) tuples for every name/value pair in every top-level
-        (defvar ...) form. defvar bodies are a flat
-        name-value-name-value... sequence, not nested structure, so
-        consecutive items are paired up.
+        (defvar ...) form. defvar bodies are normally a flat
+        name-value-name-value... sequence, so consecutive items are paired
+        up — except a "(t! Napp_action name default app1 ... appN)" call
+        (see _napp_action_call), which is a complete entry by itself: once
+        kanata expands the template call, it splices in its own
+        name/value pair rather than occupying one "name" slot waiting for
+        a neighboring "value", so it's yielded on its own and only
+        consumes one slot in the body, not two.
     """
     for form in forms:
         if head(form) != "defvar":
             continue
         body = form[1:]
         i = 0
-        while i + 1 < len(body):
-            name, value = body[i], body[i + 1]
+        while i < len(body):
+            item = body[i]
+            napp = _napp_action_call(item)
+            # If napp is not None, item is a "(t! Napp_action ...)" call, which is a complete
+            # name/value pair by itself. Yield it and advance i by 1, not 2.
+            if napp is not None:
+                name, _default, _apps = napp
+                if is_atom(name):
+                    yield name, item
+                i += 1
+                continue
+            if i + 1 >= len(body):
+                break
+            name, value = item, body[i + 1]
             if not is_atom(name):
                 # Malformed / not a name — skip just this one token to resync.
                 i += 1
@@ -210,10 +234,10 @@ def _iter_defvar_pairs(forms: list):
             i += 2
 
 
-_var_table: dict[str, object] | None = None
+_var_table: dict[str, str | list] | None = None
 
 
-def var_table() -> dict[str, object]:
+def var_table() -> dict[str, str | list]:
     """The flattened {name: parsed_value} table for the whole config.
 
     Scans every actions/**/*.kbd file once (cached after the first call).
@@ -226,7 +250,7 @@ def var_table() -> dict[str, object]:
     """
     global _var_table
     if _var_table is None:
-        table: dict[str, object] = {}
+        table: dict[str, str | list] = {}
         for path in sorted(ACTIONS_DIR.rglob("*.kbd")):
             forms = parse_program(path.read_text())
             for name, value in _iter_defvar_pairs(forms):
@@ -340,7 +364,7 @@ def _render_macro_token(tok: str) -> tuple[str, str] | None:
     return None
 
 
-def _expand_macro_var_tokens(body: str, seen: frozenset) -> str | None:
+def _expand_macro_var_tokens(body: str, seen: frozenset[str]) -> str | None:
     """Expand $var tokens in a macro body to their raw values where possible.
 
     Args:
@@ -425,7 +449,7 @@ def _titleize(name: str) -> str:
 # for the overall picture.
 
 
-def _switch_branch_app(condition: list) -> str | None:
+def _switch_branch_app(condition: list[str | list]) -> str | None:
     """The app named by one (switch ...) branch's condition, if any.
 
     Args:
@@ -454,35 +478,40 @@ def _switch_branch_app(condition: list) -> str | None:
 
 _TEMPLATE_CALL_HEADS = ("t!", "template-expand")
 
-# Virtual key kanata_sync_apps.py checks to pick app priority order at
-# runtime: normal order when active, reversed when not (see SORT_DESC_VK
-# there). The switch that branches on it is pure plumbing here — both of
-# its branches name the same apps, just reordered — so it's peeled the
-# same way a template-call wrapper is, before app discovery/resolution
-# ever look at what's inside.
-SORT_DESC_APP = "apps_sort_desc"
+# Matches a "Napp_action" template name, e.g. "0app_action", "3app_action".
+_NAPP_ACTION_RE = re.compile(r"^\d+app_action$")
 
 
-def _sort_desc_branch(expr):
-    """If `expr` is the vk_apps_sort_desc order-wrapper switch, peel it.
+def _napp_action_call(expr: str | list) -> tuple[str, str | list, list[str]] | None:
+    """If `expr` is a "(t! Napp_action name default app1 ... appN)" call,
+    return (name, default, apps); otherwise None.
 
-    Args:
-        expr: A parsed value, as found in var_table() or partway through
-            _unwrap_plumbing/discover_apps.
-
-    Returns:
-        Either branch's value (they name the same apps, just reordered, so
-        either is equivalent for discovery/resolution purposes) if `expr`
-        is that wrapper switch; None otherwise.
+    This is the shape kanata_sync_apps.py generates for every action: no
+    @iface@-tagged switch to parse anymore — the implementing apps and the
+    fallback are right there in the template's own call arguments (see
+    templates.kbd). Checked ahead of the generic _TEMPLATE_CALL_HEADS
+    peeling in _unwrap_plumbing/discover_apps, since that generic peel
+    (which just takes the call's last argument) would otherwise grab the
+    last app name instead of the real per-app/default value.
     """
-    if not (isinstance(expr, list) and head(expr) == "switch" and len(expr) >= 3):
+    # To be a Napp_action call, expr must be a list of at least 4 elements, with a
+    # head in _TEMPLATE_CALL_HEADS, a template name matching _NAPP_ACTION_RE,
+    # and the next two elements must be atoms (name and default).
+    if not (
+        isinstance(expr, list)
+        and len(expr) >= 4
+        and is_atom(expr[0])
+        and expr[0] in _TEMPLATE_CALL_HEADS
+        and is_atom(expr[1])
+        and _NAPP_ACTION_RE.match(expr[1])
+    ):
         return None
-    if _switch_branch_app(expr[1]) != SORT_DESC_APP:
-        return None
-    return expr[2]
+    name, default = expr[2], expr[3]
+    apps = [a for a in expr[4:] if is_atom(a)]
+    return name, default, apps
 
 
-def _unwrap_plumbing(expr, app):
+def _unwrap_plumbing(expr: str | list, app: str | None) -> str | list | None:
     """Peel structural wrappers off a value until a "real" shape is reached.
 
     Args:
@@ -492,29 +521,33 @@ def _unwrap_plumbing(expr, app):
             the global/catch-all default.
 
     Returns:
-        `expr` with every "(t! TEMPLATE ... LAST)"/"(template-expand
-        TEMPLATE ... LAST)" wrapper peeled (kanata accepts either spelling
-        for invoking a template), every vk_apps_sort_desc order-wrapper
-        peeled (see _sort_desc_branch), and every remaining "(switch ...)"
-        replaced by the single branch matching `app` (falling back to the
-        "()" catch-all if no branch matches). This is pure structural
-        plumbing — it never becomes a node of its own in a resolution
-        chain, just a way of getting from one def's raw value to whatever
-        it actually points at for the app being resolved. Stops as soon as
-        what's left is neither shape: a bare atom (a literal, or a "$..."
-        reference for the caller to follow) or an unrecognized call
-        (macro/cmd/multi/push-msg/...).
+        `expr` with every "(t! Napp_action name default app1 ... appN)"
+        call resolved to `app`'s own value (if `app` is one of the listed
+        apps) or to `default` otherwise (see _napp_action_call), every
+        other "(t! TEMPLATE ... LAST)"/"(template-expand TEMPLATE ...
+        LAST)" wrapper peeled (kanata accepts either spelling for invoking
+        a template), and every remaining "(switch ...)" replaced by the
+        single branch matching `app` (falling back to the "()" catch-all
+        if no branch matches — used by plain, non-per-app switches like
+        walk_through_apps, unrelated to Napp_action dispatch). This is
+        pure structural plumbing — it never becomes a node of its own in a
+        resolution chain, just a way of getting from one def's raw value
+        to whatever it actually points at for the app being resolved.
+        Stops as soon as what's left is neither shape: a bare atom (a
+        literal, or a "$..." reference for the caller to follow) or an
+        unrecognized call (macro/cmd/multi/push-msg/...).
     """
     while isinstance(expr, list):
+        napp = _napp_action_call(expr)
+        if napp is not None:
+            name, default, apps = napp
+            expr = f"${app}_{name}" if app is not None and app in apps else default
+            continue
         h = head(expr)
         if h in _TEMPLATE_CALL_HEADS:
             if len(expr) < 2:
                 return expr
             expr = expr[-1]
-            continue
-        branch = _sort_desc_branch(expr)
-        if branch is not None:
-            expr = branch
             continue
         if h == "switch":
             chosen = None
@@ -550,15 +583,17 @@ class Node:
 
     __slots__ = ("child", "name", "value")
 
-    def __init__(self, name, value, child=None):
+    def __init__(
+        self, name: str, value: str | list | None, child: "Node | None" = None
+    ) -> None:
         self.name = name
         self.value = value
         self.child = child
 
 
 def build_chain(
-    name: str, app: str | None, seen: frozenset
-) -> tuple[list[Node], object]:
+    name: str, app: str | None, seen: frozenset[str]
+) -> tuple[list[Node], str | list | None]:
     """Follow a chain of "$var" references starting at `name` to its terminal value.
 
     Args:
@@ -598,8 +633,8 @@ def build_chain(
 
 
 def resolve_root_for_app(
-    root_value, app: str | None, seen: frozenset
-) -> tuple[list[Node], object]:
+    root_value: str | list, app: str | None, seen: frozenset[str]
+) -> tuple[list[Node], str | list | None]:
     """Resolve a root action's own value for one app, chain and all.
 
     Args:
@@ -625,7 +660,7 @@ def resolve_root_for_app(
     return [], value
 
 
-def discover_apps(root_value) -> set[str]:
+def discover_apps(root_value: str | list) -> set[str]:
     """Find every app a root action's own switch distinguishes.
 
     Args:
@@ -633,26 +668,28 @@ def discover_apps(root_value) -> set[str]:
             var_table().
 
     Returns:
-        The set of app names (e.g. {"nvim", "obsidian"}) named in the
-        root action's OWN top-level "(switch ...)" (peeling any
-        template-call wrapper and vk_apps_sort_desc order-wrapper first —
-        see _TEMPLATE_CALL_HEADS and _sort_desc_branch). This is the only
-        place app discovery happens: nothing reached via a further "$..."
-        reference gets to introduce new apps of its own (see
-        _unwrap_plumbing's single-branch picking, which already committed
-        to one app by that point). Empty set if the root value isn't a
-        switch at all.
+        The set of app names (e.g. {"nvim", "obsidian"}) the root action
+        distinguishes — either its own "(t! Napp_action name default
+        app1 ... appN)" call arguments (see _napp_action_call), or, for
+        anything not written as one, the apps named in its OWN top-level
+        "(switch ...)" (peeling any other template-call wrapper first —
+        see _TEMPLATE_CALL_HEADS; used by plain, non-per-app switches like
+        walk_through_apps). This is the only place app discovery happens:
+        nothing reached via a further "$..." reference gets to introduce
+        new apps of its own (see _unwrap_plumbing's single-branch picking,
+        which already committed to one app by that point). Empty set if
+        the root value is neither shape.
     """
+    napp = _napp_action_call(root_value)
+    if napp is not None:
+        _, _, apps = napp
+        return set(apps)
     expr = root_value
     while isinstance(expr, list):
         if head(expr) in _TEMPLATE_CALL_HEADS:
             if len(expr) < 2:
                 return set()
             expr = expr[-1]
-            continue
-        branch = _sort_desc_branch(expr)
-        if branch is not None:
-            expr = branch
             continue
         break
     if not (isinstance(expr, list) and head(expr) == "switch"):
@@ -670,7 +707,7 @@ def discover_apps(root_value) -> set[str]:
 # ── terminal-value rendering + reality check ────────────────────────────────
 
 
-def render_terminal(expr) -> str | None:
+def render_terminal(expr: str | list | None) -> str | None:
     """Human-readable "(detail)" text for a resolved terminal value.
 
     Args:
@@ -721,7 +758,7 @@ def render_terminal(expr) -> str | None:
     return None
 
 
-def is_real(expr) -> bool:
+def is_real(expr: str | list | None) -> bool:
     """Whether a resolved terminal value is worth showing as a help entry.
 
     Args:
@@ -837,7 +874,7 @@ def fsafe(key: str) -> str:
 # their pages — no per-mod, per-level code anywhere.
 
 
-def all_root_actions() -> list[tuple[str, object, Path]]:
+def all_root_actions() -> list[tuple[str, str | list, Path]]:
     """Collect every root action defined anywhere under actions/.
 
     Returns:
@@ -856,7 +893,7 @@ def all_root_actions() -> list[tuple[str, object, Path]]:
     return out
 
 
-def discover_layers(roots: list[tuple[str, object, Path]]) -> set[str]:
+def discover_layers(roots: list[tuple[str, str | list, Path]]) -> set[str]:
     """Derive the full set of layers that need a help page.
 
     Args:
@@ -934,7 +971,7 @@ def app_override_file(app: str, top_layer: str) -> Path | None:
 
 def generate_layer(
     layer: str,
-    roots: list[tuple[str, object, Path]],
+    roots: list[tuple[str, str | list, Path]],
     known_layers: set[str],
     written: set[Path],
 ) -> None:
@@ -971,7 +1008,7 @@ def generate_layer(
     if not scope:
         return
 
-    Resolved = tuple[list[Node], object]
+    Resolved = tuple[list[Node], str | list | None]
     per_action: list[tuple[str, str, Resolved, dict[str, Resolved]]] = []
     apps_seen: set[str] = set()
 
@@ -987,7 +1024,7 @@ def generate_layer(
         per_action.append((action_name, combo, global_resolved, app_resolved))
 
     def entry_text(
-        resolved: tuple[list[Node], object] | None, app: str | None
+        resolved: tuple[list[Node], str | list | None] | None, app: str | None
     ) -> str | None:
         """The "Label (detail)" text for one resolved (action, app) pair, or
         None if no entry should be shown for it (see label_for/is_real)."""
@@ -1058,7 +1095,7 @@ def generate_layer(
         written.add(app_path)
 
 
-def main():
+def main() -> None:
     """Regenerate help/ from scratch: discover every layer under actions/
     and write its .hlp file(s), then remove any previously-generated .hlp
     file this run didn't (re)write — e.g. an app page that used to exist

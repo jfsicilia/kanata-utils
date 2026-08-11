@@ -10,19 +10,24 @@ actions/chrome/) for app-specific action files
      - Defines a virtual key (vk_<app>) for each detected app.
      - Adds include statements for each per-app action file.
 
-  2. Regenerates the per-app switch conditions inside each actions_*.iface.kbd:
-     - For each @iface@-tagged action, inserts a pair of nested switches:
-       one branch (taken when vk_apps_sort_desc is active) lists apps in
-       normal priority order, the other (default case) lists them reversed.
-       This lets the running config flip app priority at runtime instead of
-       baking a fixed order into the file.
-  3. It add actions in actions_*.iface.kbd that are missing in the per-app
-     actions files.
+  2. Regenerates the app list inside every "(t! Napp_action name default
+     app1 ... appN)" call found anywhere under actions/ (there is no
+     dedicated ".iface.kbd" file type to single out anymore — every .kbd
+     file, per-app ones included, is scanned the same way; a call's own
+     interface is read off its own name, not the file it lives in): N and
+     the app1..appN arguments are recomputed from which apps actually
+     implement that action (an "<app>_action_<name>" defvar in their own
+     per-app file), in priority order. "name" and "default" are left
+     untouched — this is the only thing the script still auto-generates;
+     there is no more @iface@ tag or hand-written switch to maintain, the
+     app-dispatch plumbing (including the live vk_apps_sort_desc priority
+     flip) lives once in the Napp_action templates themselves
+     (templates.kbd).
 
 App priority per interface is controlled by the optional numeric index in
 the filename (e.g. app_groups.1.kbd = highest priority for groups
-interface). Lower numbers come first in switch conditions; files without
-an index are checked last, after every app that does set a priority.
+interface). Lower numbers come first in the app list; files without an
+index are checked last, after every app that does set a priority.
 
 Usage:
   # Interactive (asks for confirmation before writing):
@@ -51,28 +56,12 @@ DEFAULT_KANATA_FOLDER = Path.home() / ".config" / "kanata"
 DEFAULT_KANATA_FILE = DEFAULT_KANATA_FOLDER / "kanata.kbd"
 DEFAULT_ACTIONS_FOLDER = DEFAULT_KANATA_FOLDER / "actions"
 
-GLOBAL_PREFIX = "actions_"
-IFACE_PREFIX = "actions_"
-IFACE_SUFFIX = ".iface"
 ACTION_PREFIX = "action_"
 
-# Matches an @iface@-tagged action definition in an interface file, e.g.:
-#   action_lctl+a (t! unmod_all (switch ;;@iface@
-IFACE_ACTION_RE = re.compile(r"^\s*(action_[^\s]+)\s.*@iface@.*")
-
-# Virtual key checked at runtime to pick app priority order: normal priority
-# order when active, reversed when not. Generated switch conditions branch
-# on it instead of baking a fixed order into the file (see sync_interface_actions).
-SORT_DESC_VK = "vk_apps_sort_desc"
-
-# Matches the genuine default/fallback case of an @iface@ switch, e.g.:
-#   () C-tab break
-#   ()  $clipboard_history break  ;; Clipboard history
-# Excludes the generated "() (switch ..." wrapper that opens the reversed-
-# order branch, which also starts with "()" but isn't a real fallback case.
-DEFAULT_CASE_RE = re.compile(
-    r"^\s*\(\)\s+(?!\(switch\b)(?P<body>.*?)\s*break\s*(?P<comment>;;.*)?$"
-)
+# Matches the start of a "(t! Napp_action name default app1 ... appN)" call,
+# e.g. "(t! 2app_action action_lctl+a XX nvim obsidian)". Accepts either
+# spelling kanata allows for invoking a template ("t!" / "template-expand").
+NAPP_CALL_START_RE = re.compile(r"\((?:t!|template-expand)\s+(\d+)app_action\s+")
 
 # Matches an app-prefixed action in an app file, e.g.:
 #   app_action_tab_next  (macro esc ...)
@@ -150,8 +139,8 @@ def find_apps(
             iface2app[interface].append((app, filename, priority))
 
     # Sort per-interface lists by priority
-    for interface in iface2app:
-        iface2app[interface].sort(key=lambda x: x[2])
+    for apps_for_iface in iface2app.values():
+        apps_for_iface.sort(key=lambda x: x[2])
 
     return (sorted(apps), iface2app)
 
@@ -170,11 +159,12 @@ def iface_kanata_file(
       - A defvirtualkeys block with one vk_<app> per detected app.
       - Include statements for each per-app action file.
 
-    Note that the includes for the global and actions_*.iface.kbd files are
+    Note that the includes for the global actions_*.kbd files (the shared
+    ones holding Napp_action calls, plus anything else hand-written) are
     NOT generated: they live above the @iface@ marker and are maintained by
     hand, which is what keeps load order under your control. Adding a new
-    interface file therefore means adding its (include ...) line yourself —
-    forgetting to leaves the file on disk but invisible to kanata.
+    one therefore means adding its (include ...) line yourself — forgetting
+    to leaves the file on disk but invisible to kanata.
 
     Args:
         lines: Original kanata.kbd content as a list of lines (with newlines).
@@ -248,114 +238,221 @@ def load_app_actions(app_name: str, app_file: str, actions_folder: Path) -> set[
     return actions
 
 
-def sync_interface_actions(
-    interface_file: Path,
-    interface_name: str,
-    iface2app: dict[str, list[tuple[str, str, int]]],
-    actions_folder: Path,
-) -> list[str]:
-    """Regenerate switch conditions in a single shared action file.
+def _skip_string(text: str, i: int) -> int:
+    """Given `text[i]` == '"', return the index just past the closing quote."""
+    j = i + 1
+    while j < len(text) and text[j] != '"':
+        j += 1
+    return j + 1
 
-    For each @iface@-tagged action, replaces the switch body with a pair of
-    nested switches: one branch, taken when vk_apps_sort_desc is active,
-    lists apps in normal priority order; the other (default case) lists them
-    reversed. This lets the running config flip app priority at runtime.
 
-    The existing block (whether still in the old flat single-order form, or
-    already in the new nested form from a previous sync) is located by
-    tracking paren balance from the tagged line, so this is idempotent
-    either way. The genuine default/fallback case inside it (e.g.
-    "() C-tab break") is extracted and reused verbatim in both branches.
+def _find_matching_paren(text: str, open_pos: int) -> int:
+    """Given `text[open_pos]` == '(', return the index of its matching ')'.
+
+    Skips over ";;..." comments and quoted-string contents so a stray paren
+    character inside either doesn't throw off the depth count.
+    """
+    depth = 0
+    i = open_pos
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == ";" and i + 1 < n and text[i + 1] == ";":
+            nl = text.find("\n", i)
+            i = nl if nl != -1 else n
+            continue
+        if c == '"':
+            i = _skip_string(text, i)
+            continue
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    raise ValueError("unbalanced parens")
+
+
+def _next_token(text: str, i: int, end: int) -> tuple[int, int] | None:
+    """The (start, stop) span of the next token in text[i:end], or None.
+
+    A "token" is an atom, a quoted string, or a fully-parenthesized nested
+    expression (e.g. a "(push-msg ...)" default) — each treated as a single
+    span so it round-trips verbatim regardless of what it contains.
+    Skips leading whitespace and ";;..." comments.
+    """
+    while i < end:
+        c = text[i]
+        if c.isspace():
+            i += 1
+            continue
+        if c == ";" and i + 1 < end and text[i + 1] == ";":
+            nl = text.find("\n", i)
+            i = nl if (nl != -1 and nl < end) else end
+            continue
+        break
+    if i >= end:
+        return None
+    if text[i] == "(":
+        close = _find_matching_paren(text, i)
+        return (i, close + 1)
+    if text[i] == '"':
+        return (i, _skip_string(text, i))
+    j = i
+    while j < end and not text[j].isspace() and text[j] not in "()":
+        j += 1
+    return (i, j)
+
+
+def _mask_comments(text: str) -> str:
+    """Blank out ';;...' comment bodies (keeping the newline), same length.
+
+    Used only to find where real Napp_action calls start — a call spelled
+    out inside a documentation comment (e.g. "; (t! 2app_action ...)" as an
+    example) must not be mistaken for one to rewrite. Quoted-string
+    contents are left untouched (skipped) so a literal ";;" inside a
+    default's push-msg string isn't treated as a comment start.
+    """
+    out = list(text)
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == '"':
+            i = _skip_string(text, i)
+            continue
+        if c == ";" and i + 1 < n and text[i + 1] == ";":
+            j = i
+            while j < n and text[j] != "\n":
+                out[j] = " "
+                j += 1
+            i = j
+            continue
+        i += 1
+    return "".join(out)
+
+
+# Per-app files are named after the interface they implement
+# (<app>_<interface>[.<priority>].kbd, see IFACE_PRIORITY_RE) — normally
+# the same string as an action's own top-level "+"-segment. lsft/rsft are
+# the one documented exception: both share a single per-app "sft" file
+# (layer_sft.kbd covers "lsft" and "rsft" together) rather than each
+# having their own, so an action's top segment has to be folded to match.
+_MERGED_INTERFACES = {"lsft": "sft", "rsft": "sft"}
+
+
+def _interface_for(short_name: str) -> str:
+    """The per-app-file interface name an action's own name maps to.
 
     Args:
-        interface_file: Path to the actions_*.iface.kbd file.
-        interface_name: Name of the interface (e.g. "omni", "panes").
+        short_name: An action's name with the "action_" prefix already
+            stripped, e.g. "omni+c" or "lsft+ent".
+
+    Returns:
+        The interface name to look up in iface2app / per-app filenames,
+        e.g. "omni" or "sft" (see _MERGED_INTERFACES).
+    """
+    top = short_name.split("+", 1)[0]
+    return _MERGED_INTERFACES.get(top, top)
+
+
+def sync_napp_actions_in_file(
+    path: Path,
+    iface2app: dict[str, list[tuple[str, str, int]]],
+    actions_folder: Path,
+) -> str:
+    """Regenerate the app list of every Napp_action call found in `path`.
+
+    Finds each "(t! Napp_action name default app1 ... appN)" call (see
+    NAPP_CALL_START_RE) — wherever it lives, this is no longer limited to
+    a dedicated ".iface.kbd" file type — and rewrites its template name
+    (N) and app1..appN arguments from which apps currently implement that
+    action, in priority order. "name" and "default" are copied through
+    verbatim (byte-for-byte, whatever they contain — including a nested
+    expression like "(push-msg ...)") so this never reformats hand-written
+    content, only the app list.
+
+    A call's own interface (e.g. "omni" for "action_omni+c", "!lctl|select"
+    for "action_!lctl|select+spc") is read off its own name (see
+    _interface_for) rather than assumed from the file it's found in, so a
+    file is never required to hold calls for only one interface.
+
+    Args:
+        path: Path to a .kbd file under actions/ (any of them — per-app
+            files are scanned the same way, they just won't match).
         iface2app: Dict from find_apps with per-interface app lists.
         actions_folder: Path to the actions folder (parent of app subdirs).
 
     Returns:
-        List of output lines (with newlines) forming the updated action file.
+        The updated file content.
     """
-    # Ascending priority order: lowest priority number (highest priority)
-    # first — the convention used everywhere else (see NO_PRIORITY). This is
-    # the default (vk_apps_sort_desc inactive) branch; its reverse — highest
-    # priority number first — is the vk_apps_sort_desc-active branch.
-    asc_apps = [(a, f) for a, f, _ in iface2app.get(interface_name, [])]
-    desc_apps = asc_apps[::-1]
+    text = path.read_text()
+    if "app_action" not in text:
+        return text  # cheap skip: no possible NAPP_CALL_START_RE match
 
-    # Load implemented actions for each app in this interface
-    app_actions: dict[str, set[str]] = {}
-    for app, filename in asc_apps:
-        app_actions[app] = load_app_actions(app, filename, actions_folder)
+    scan_text = _mask_comments(text)
+    replacements: list[tuple[int, int, str]] = []
 
-    lines = interface_file.read_text().splitlines(keepends=True)
+    # Cache per-interface (app, filename) lists and their implemented
+    # actions across calls in this file — a file isn't limited to one
+    # interface anymore, but most calls sharing one still shouldn't repeat
+    # the per-app file reads.
+    interfaces: dict[str, tuple[list[tuple[str, str]], dict[str, set[str]]]] = {}
+
+    def apps_for_interface(interface_name: str):
+        cached = interfaces.get(interface_name)
+        if cached is not None:
+            return cached
+        # Ascending priority order: lowest priority number (highest
+        # priority) first — the convention used everywhere else (see
+        # NO_PRIORITY).
+        asc_apps = [(a, f) for a, f, _ in iface2app.get(interface_name, [])]
+        app_actions = {
+            app: load_app_actions(app, filename, actions_folder)
+            for app, filename in asc_apps
+        }
+        interfaces[interface_name] = (asc_apps, app_actions)
+        return asc_apps, app_actions
+
+    for m in NAPP_CALL_START_RE.finditer(scan_text):
+        call_start = m.start()
+        call_end = _find_matching_paren(text, call_start) + 1
+        pos = m.end()
+
+        name_span = _next_token(text, pos, call_end)
+        if name_span is None:
+            raise ValueError(f"{path}: malformed call at {call_start}")
+        default_span = _next_token(text, name_span[1], call_end)
+        if default_span is None:
+            raise ValueError(f"{path}: missing default for call at {call_start}")
+
+        name_text = text[name_span[0] : name_span[1]]
+        default_text = text[default_span[0] : default_span[1]]
+        short_name = name_text.removeprefix(ACTION_PREFIX)
+        interface_name = _interface_for(short_name)
+
+        asc_apps, app_actions = apps_for_interface(interface_name)
+        new_apps = [
+            app for app, _ in asc_apps if short_name in app_actions.get(app, set())
+        ]
+
+        new_call = (
+            f"(t! {len(new_apps)}app_action {name_text} {default_text}"
+            + "".join(f" {app}" for app in new_apps)
+            + ")"
+        )
+        replacements.append((call_start, call_end, new_call))
+
     out: list[str] = []
+    prev_end = 0
+    for start, end, new_call in replacements:
+        out.append(text[prev_end:start])
+        out.append(new_call)
+        prev_end = end
+    out.append(text[prev_end:])
 
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-
-        m = IFACE_ACTION_RE.match(line)
-        if not m:
-            out.append(line)
-            i += 1
-            continue
-
-        # ---- Process iface action block ----
-        action_name = m.group(1)  # action_lctl+b
-        short_name = action_name[len(ACTION_PREFIX) :]  # lctl+b
-
-        out.append(line)
-        i += 1
-
-        # Consume the rest of the block by paren balance (works whether it's
-        # still the old flat form or already the new nested form), capturing
-        # the genuine default case and the exact closing line along the way.
-        depth = line.count("(") - line.count(")")
-        default_line: str | None = None
-        block: list[str] = []
-        while i < len(lines) and depth > 0:
-            cur = lines[i]
-            depth += cur.count("(") - cur.count(")")
-            if default_line is None:
-                dm = DEFAULT_CASE_RE.match(cur)
-                if dm:
-                    comment = dm.group("comment")
-                    default_line = (
-                        f"() {dm.group('body')} break"
-                        f"{'  ' + comment if comment else ''}\n"
-                    )
-            block.append(cur)
-            i += 1
-
-        if default_line is None:
-            raise ValueError(
-                f"{interface_file}: no default '() ... break' case found "
-                f"for {action_name}"
-            )
-        closing_line = block[-1] if block else ")\n"
-
-        base_indent = line[: len(line) - len(line.lstrip(" "))]
-        wrap_indent = base_indent + "  "
-        item_indent = wrap_indent + "  "
-
-        for header, ordered_apps in (
-            (f"((input virtual {SORT_DESC_VK}))", desc_apps),
-            ("()", asc_apps),
-        ):
-            out.append(f"{wrap_indent}{header} (switch \n")
-            for app, _ in ordered_apps:
-                if short_name in app_actions.get(app, set()):
-                    out.append(
-                        f"{item_indent}((input virtual vk_{app})) "
-                        f"${app}_{ACTION_PREFIX}{short_name} break\n"
-                    )
-            out.append(f"{item_indent}{default_line}")
-            out.append(f"{wrap_indent}) break\n")
-
-        out.append(closing_line)
-
-    return out
+    return "".join(out)
 
 
 def ask_confirmation(kanata_file: Path, actions_folder: Path) -> bool:
@@ -370,7 +467,8 @@ def ask_confirmation(kanata_file: Path, actions_folder: Path) -> bool:
     """
     answer = (
         input(
-            f"This will overwrite {kanata_file} and actions_*.iface.kbd files in {actions_folder}. Continue? [y/N]: "
+            f"This will overwrite {kanata_file} and any Napp_action calls "
+            f"under {actions_folder}. Continue? [y/N]: "
         )
         .strip()
         .lower()
@@ -397,10 +495,9 @@ def main(
             f"No <app>_<name>.{KANATA_EXT} files found in {actions_folder} subdirectories"
         )
 
-    if not force:
-        if not ask_confirmation(kanata_file, actions_folder):
-            print("Aborted.")
-            sys.exit(1)
+    if not force and not ask_confirmation(kanata_file, actions_folder):
+        print("Aborted.")
+        sys.exit(1)
 
     # ---- write kanata file ----
     kanata_folder = kanata_file.parent
@@ -408,16 +505,10 @@ def main(
     result = iface_kanata_file(text, apps, iface2app, actions_folder, kanata_folder)
     _write_if_changed(kanata_file, "".join(result))
 
-    # ---- write actions/<app>/<app>_*.kbd files ----
-    iface_files = actions_folder.glob(f"{IFACE_PREFIX}*{IFACE_SUFFIX}.{KANATA_EXT}")
-    for iface_path in iface_files:
-        iface_name = iface_path.stem.removeprefix(IFACE_PREFIX).removesuffix(
-            IFACE_SUFFIX
-        )
-        result = sync_interface_actions(
-            iface_path, iface_name, iface2app, actions_folder
-        )
-        _write_if_changed(iface_path, "".join(result))
+    # ---- regenerate Napp_action calls, wherever they live under actions/ ----
+    for path in sorted(actions_folder.rglob(f"*.{KANATA_EXT}")):
+        result = sync_napp_actions_in_file(path, iface2app, actions_folder)
+        _write_if_changed(path, result)
 
     print("Files updated successfully.")
 
@@ -429,7 +520,8 @@ if __name__ == "__main__":
             "Scans per-app subdirectories of the actions folder for files named\n"
             "<app>_<name>[.<priority>].kbd. For each app found:\n"
             "  - A virtual key (vk_<app>) and includes are added to kanata.kbd.\n"
-            "  - Switch conditions are regenerated in each actions_*.iface.kbd file.\n\n"
+            "  - Napp_action app lists are regenerated wherever they're found\n"
+            "    under actions/.\n\n"
             "Usage:\n"
             "  ./kanata_sync_apps.py -f\n"
             "  ./kanata_sync_apps.py -f --actions-folder /path/to/actions"

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# Sync all per-app action files with the shared actions_*.iface.kbd definitions.
+# Sync all per-app action files with the shared actions_*.kbd definitions.
 #
 # Finds every <app>_<name>[.<priority>].kbd file in per-app
 # subdirectories of actions/ and runs kanata_sync_interfaces.py -w on
 # each one, updating them in-place with any new or removed actions from
-# the corresponding actions_*.iface.kbd file while preserving existing
+# the corresponding actions_*.kbd file while preserving existing
 # implementations and app-specific variables.
 #
 # By default, only processes files that changed since the last successful
@@ -47,13 +47,15 @@ fi
 declare -A to_process
 found=false
 
-# 1. Changed iface files → reprocess all per-app files for those interfaces.
-for iface_file in "$DIR"/actions_*.iface.kbd; do
+# 1. Changed shared files → reprocess all per-app files for those interfaces.
+#    (Harmless no-op for shared files that aren't per-app interfaces at all,
+#    e.g. actions_opts.kbd: the app_file glob below just matches nothing.)
+for iface_file in "$DIR"/actions_*.kbd; do
     [[ "$iface_file" -nt "$SENTINEL" ]] || continue
-    # Extract interface name: actions_omni.iface.kbd → omni
+    # Extract interface name: actions_omni.kbd → omni
     basename="${iface_file##*/}"
     iface_name="${basename#actions_}"
-    iface_name="${iface_name%.iface.kbd}"
+    iface_name="${iface_name%.kbd}"
     # Add all per-app files matching this interface.
     for app_file in "$DIR"/*/*_"${iface_name}".kbd "$DIR"/*/*_"${iface_name}".*.kbd; do
         to_process["$app_file"]=1

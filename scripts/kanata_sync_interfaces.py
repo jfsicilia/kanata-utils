@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Sync action interfaces from a shared actions_*.iface.kbd file into a per-app
+Sync action interfaces from a shared actions_*.kbd file into a per-app
 action file (e.g. actions/chrome/chrome_omni.kbd).
 
 When the target file already exists, the script preserves:
@@ -39,21 +39,21 @@ Usage:
   ./kanata_sync_interfaces.py -w actions/tmux/tmux_panes.19.kbd
 
   # Use a custom shared action file:
-  ./kanata_sync_interfaces.py -a /path/to/actions_panes.iface.kbd -w actions/tmux/tmux_panes.19.kbd
+  ./kanata_sync_interfaces.py -a /path/to/actions_panes.kbd -w actions/tmux/tmux_panes.19.kbd
 """
 
 import argparse
 import re
 from pathlib import Path
-from typing import Optional
 
 DEFAULT_ACTIONS_FOLDER = Path.home() / ".config" / "kanata" / "actions"
 
-# Matches an @iface@-tagged action in actions.kbd, e.g.:
-#   action_lctl+a (t! unmod_all (switch ;;@iface@
-ACTION_RE = re.compile(r"^\s*(action_[^\s]+).*@iface@")
-
-ACTIONS_START_RE = re.compile(r"^\s*;;\s*@start@")
+# Matches a "(t! Napp_action name default app1 ... appN)" call, e.g.:
+#   (t! 2app_action action_lctl+a XX nvim obsidian)
+# "name" always sits right after the template name, on the same line as
+# the opening "(t!" — never wrapped, regardless of how long the rest of
+# the call is — so a per-line match is enough to find it.
+ACTION_RE = re.compile(r"^\s*\(t!\s+\d+app_action\s+(action_\S+)")
 
 # Matches an app-prefixed action in an app file, e.g.:
 #   app_action_tab_next  (macro esc ...)
@@ -510,15 +510,19 @@ def process_actions(
     app_actions: dict[str, tuple[list[str], str]],
     extra_vars: list[tuple[list[str], str]],
     prelude: list[str],
-) -> Optional[list[str]]:
+) -> list[str] | None:
     """Parse an interface file and generate app-specific output.
 
-    Reads the interface file, skips everything before the @start@ marker,
-    then collects all @iface@-tagged action names and their preceding
-    comments. Delegates to gen_app_actions to produce the output.
+    Reads the interface file top to bottom and collects every Napp_action
+    call's name (see ACTION_RE) and its immediately preceding comments.
+    Anything else in the file — a header docstring, unrelated variables,
+    non-Napp_action content — is just skipped over: an intervening
+    non-comment, non-matching line resets any comments accumulated so far,
+    so only a name's own directly-preceding comment block gets attached to
+    it. Delegates to gen_app_actions to produce the output.
 
     Args:
-        interface_file: Path to the interface_*.kbd file.
+        interface_file: Path to the actions_*.kbd file.
         app: App name (e.g. "tmux").
         app_actions: Existing action implementations from the app file.
         extra_vars: List of tuples (comments_list, var_line) for non-action
@@ -535,12 +539,6 @@ def process_actions(
     comments: list[str] = []
     actions_comments: dict[str, list[str]] = {}
     actions: list[str] = []
-    # Remove top actions.kbd comments that are not replicated in actions_<app>.kbd
-    while i < len(lines):
-        if ACTIONS_START_RE.match(lines[i]):
-            i = i + 1
-            break
-        i = i + 1
 
     while i < len(lines):
         if COMMENT_LINE_RE.match(lines[i]) or EMPTY_LINE_RE.match(lines[i]):
@@ -572,7 +570,7 @@ def process_actions(
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=(
-            "Sync action interfaces from a shared actions_*.iface.kbd file into a\n"
+            "Sync action interfaces from a shared actions_*.kbd file into a\n"
             "per-app action file (e.g. actions/chrome/chrome_omni.kbd).\n\n"
             "When the target file exists, existing action implementations,\n"
             "non-action variables, and app-specific actions are preserved.\n"
@@ -603,7 +601,7 @@ def main() -> None:
         "--actions-file",
         type=Path,
         default=None,
-        help="Path to the shared actions_*.iface.kbd file (default: auto-inferred from filename).",
+        help="Path to the shared actions_*.kbd file (default: auto-inferred from filename).",
     )
 
     args = parser.parse_args()
@@ -615,9 +613,7 @@ def main() -> None:
     if args.actions_file:
         interface_file: Path = args.actions_file
     else:
-        interface_file = (
-            output_path.parent.parent / f"actions_{interface_name}.iface.kbd"
-        )
+        interface_file = output_path.parent.parent / f"actions_{interface_name}.kbd"
 
     print(f"Shared action file : {interface_file}")
     print(f"Output file        : {output_path}")
