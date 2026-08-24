@@ -42,11 +42,9 @@ override what is hardcoded here. All of it is discovered by parsing the
     _napp_action_call), and picking one app's value (or falling back to
     <default>) is a straight lookup, no switch to walk (_unwrap_plumbing).
     kanata_sync_apps.py keeps that app list in sync with which apps
-    actually implement the action; the live priority flip
-    (vk_apps_sort_desc) and everything else that used to be baked into a
-    per-action switch now lives once, in the template itself, so this
-    script never has to see it — there is no more @iface@-tagged switch
-    anywhere under actions/, and no code here parses one. A plain
+    actually implement the action; the app-dispatch plumbing (including
+    the live priority flip, vk_apps_sort_desc) lives once, in the
+    template itself, so this script never has to see it. A plain
     "(switch ...)" can still appear for something that isn't per-app
     dispatch at all (e.g. walk_through_apps, keyed on a state virtual key
     rather than an app one) — the generic switch-walking branch of
@@ -486,11 +484,11 @@ def _napp_action_call(expr: str | list) -> tuple[str, str | list, list[str]] | N
     """If `expr` is a "(t! Napp_action name default app1 ... appN)" call,
     return (name, default, apps); otherwise None.
 
-    This is the shape kanata_sync_apps.py generates for every action: no
-    @iface@-tagged switch to parse anymore — the implementing apps and the
-    fallback are right there in the template's own call arguments (see
-    templates.kbd). Checked ahead of the generic _TEMPLATE_CALL_HEADS
-    peeling in _unwrap_plumbing/discover_apps, since that generic peel
+    This is the shape kanata_sync_apps.py generates for every action: the
+    implementing apps and the fallback are right there in the template's
+    own call arguments (see templates.kbd). Checked ahead of the generic
+    _TEMPLATE_CALL_HEADS peeling in _unwrap_plumbing/discover_apps, since
+    that generic peel
     (which just takes the call's last argument) would otherwise grab the
     last app name instead of the real per-app/default value.
     """

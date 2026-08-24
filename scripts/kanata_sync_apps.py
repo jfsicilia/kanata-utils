@@ -6,20 +6,18 @@ This script scans per-app subdirectories under actions/ (e.g. actions/app/,
 actions/chrome/) for app-specific action files
 (<app>_<name>[.<priority>].kbd) and performs two operations:
 
-  1. Regenerates the bottom of kanata.kbd (below the @iface@ marker):
+  1. Regenerates the bottom of kanata.kbd (below the @apps@ marker):
      - Defines a virtual key (vk_<app>) for each detected app.
      - Adds include statements for each per-app action file.
 
   2. Regenerates the app list inside every "(t! Napp_action name default
-     app1 ... appN)" call found anywhere under actions/ (there is no
-     dedicated ".iface.kbd" file type to single out anymore — every .kbd
-     file, per-app ones included, is scanned the same way; a call's own
+     app1 ... appN)" call found anywhere under actions/ (every .kbd file,
+     per-app ones included, is scanned the same way; a call's own
      interface is read off its own name, not the file it lives in): N and
      the app1..appN arguments are recomputed from which apps actually
      implement that action (an "<app>_action_<name>" defvar in their own
      per-app file), in priority order. "name" and "default" are left
-     untouched — this is the only thing the script still auto-generates;
-     there is no more @iface@ tag or hand-written switch to maintain, the
+     untouched — this is the only thing the script auto-generates, the
      app-dispatch plumbing (including the live vk_apps_sort_desc priority
      flip) lives once in the Napp_action templates themselves
      (templates.kbd).
@@ -68,8 +66,8 @@ NAPP_CALL_START_RE = re.compile(r"\((?:t!|template-expand)\s+(\d+)app_action\s+"
 # group(1) = app name, group(2) = action short name (e.g. "tab_next")
 APP_ACTION_RE = re.compile(r"^\s*(\w+)_action_(.+?)\s")
 
-# Matches the @iface@ section marker in kanata.kbd.
-IFACE_SECTION_RE = re.compile(r";;\s+@iface@")
+# Matches the @apps@ section marker in kanata.kbd.
+APPS_SECTION_RE = re.compile(r";;\s+@apps@")
 
 # Matches the interface name and optional priority from a per-app filename
 # after stripping the <app>_ prefix, e.g.:
@@ -79,7 +77,7 @@ IFACE_SECTION_RE = re.compile(r";;\s+@iface@")
 # "!" and "|" are part of interface names: an interface reachable only while
 # a physical modifier is held shares that modifier's file, named
 # "<!mod>|<domain>" (see the layers/ and actions/ naming conventions).
-IFACE_PRIORITY_RE = re.compile(r"^([\w!|]+)(?:\.(\d+))?\.kbd$")
+PRIORITY_RE = re.compile(r"^([\w!|]+)(?:\.(\d+))?\.kbd$")
 
 
 def _write_if_changed(path: Path, content: str) -> None:
@@ -125,7 +123,7 @@ def find_apps(
             if not filename.startswith(prefix):
                 continue
             remainder = filename[len(prefix) :]
-            m = IFACE_PRIORITY_RE.match(remainder)
+            m = PRIORITY_RE.match(remainder)
             if not m:
                 continue
 
@@ -145,23 +143,23 @@ def find_apps(
     return (sorted(apps), iface2app)
 
 
-def iface_kanata_file(
+def apps_kanata_file(
     lines: list[str],
     apps: list[str],
     iface2app: dict[str, list[tuple[str, str, int]]],
     actions_folder: Path,
     kanata_folder: Path,
 ) -> list[str]:
-    """Regenerate the iface section of kanata.kbd.
+    """Regenerate the apps section of kanata.kbd.
 
-    Copies all lines up to and including the @iface@ marker, then
+    Copies all lines up to and including the @apps@ marker, then
     appends:
       - A defvirtualkeys block with one vk_<app> per detected app.
       - Include statements for each per-app action file.
 
     Note that the includes for the global actions_*.kbd files (the shared
     ones holding Napp_action calls, plus anything else hand-written) are
-    NOT generated: they live above the @iface@ marker and are maintained by
+    NOT generated: they live above the @apps@ marker and are maintained by
     hand, which is what keeps load order under your control. Adding a new
     one therefore means adding its (include ...) line yourself — forgetting
     to leaves the file on disk but invisible to kanata.
@@ -182,7 +180,7 @@ def iface_kanata_file(
     for line in lines:
         out.append(line)
 
-        if not IFACE_SECTION_RE.match(line):
+        if not APPS_SECTION_RE.match(line):
             continue
 
         # ---- Virtual keys ----
@@ -334,7 +332,7 @@ def _mask_comments(text: str) -> str:
 
 
 # Per-app files are named after the interface they implement
-# (<app>_<interface>[.<priority>].kbd, see IFACE_PRIORITY_RE) — normally
+# (<app>_<interface>[.<priority>].kbd, see PRIORITY_RE) — normally
 # the same string as an action's own top-level "+"-segment. lsft/rsft are
 # the one documented exception: both share a single per-app "sft" file
 # (layer_sft.kbd covers "lsft" and "rsft" together) rather than each
@@ -502,7 +500,7 @@ def main(
     # ---- write kanata file ----
     kanata_folder = kanata_file.parent
     text = kanata_file.read_text().splitlines(keepends=True)
-    result = iface_kanata_file(text, apps, iface2app, actions_folder, kanata_folder)
+    result = apps_kanata_file(text, apps, iface2app, actions_folder, kanata_folder)
     _write_if_changed(kanata_file, "".join(result))
 
     # ---- regenerate Napp_action calls, wherever they live under actions/ ----
