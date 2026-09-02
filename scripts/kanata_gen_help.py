@@ -785,14 +785,17 @@ def is_real(expr: str | list | None) -> bool:
 
 _KNOWN_PREFIXES = ("folder_", "action_")
 
-# Marks the boundary between a help entry's label and its trailing "(detail)"
-# text — e.g. "Session Next \x1f(A-b ()" — so kwanata_help_window's consumer
-# doesn't have to guess it by counting parens. That guess breaks whenever the
-# detail itself contains literal "(" / ")" (e.g. a macro that types S-9/S-0,
-# which render as those very characters — see _SHIFT_SYMBOL), so the two
-# sides split on this marker instead, which never appears in generated label
-# or detail text. Paired with kwanata_help_window.py's own
-# _DETAIL_MARKER — keep both in sync if this ever changes.
+# Marks the boundary between the primary text of a line and a trailing
+# "(detail)" group that's secondary info — a help entry's "(binding)" detail
+# (e.g. "Session Next \x1f(A-b ()"), and the "(source file)" on a page's "# "
+# header line. kwanata_help_window only shows what follows this marker under
+# --verbose (its "verbose" variable), dimmed; without it the "(...)" is
+# hidden. Using the marker rather than a paren-balance guess matters because
+# the detail itself can contain literal "(" / ")" (e.g. a macro that types
+# S-9/S-0, which render as those very characters — see _SHIFT_SYMBOL). The
+# marker never appears in generated text otherwise. Paired with
+# kwanata_help_window.py's own _DETAIL_MARKER — keep both in sync if this
+# ever changes.
 _DETAIL_MARKER = "\x1f"
 
 
@@ -1069,7 +1072,7 @@ def generate_layer(
     HELP_DIR.mkdir(exist_ok=True)
     title = layer.capitalize()
     src = scope[0][2]
-    lines = [f"# {title} ({src.relative_to(ROOT)})"]
+    lines = [f"# {title} {_DETAIL_MARKER}({src.relative_to(ROOT)})"]
     width = max((len(f"**{c}**") for c, _ in global_entries), default=0)
     for combo, text in global_entries:
         lines.append(f"**{combo}**".ljust(width) + f" -- {text}")
@@ -1084,7 +1087,7 @@ def generate_layer(
         app_dir = HELP_DIR / app
         app_dir.mkdir(exist_ok=True)
         app_src = app_override_file(app, top_layer) or src
-        lines = [f"# {title} - {app} ({app_src.relative_to(ROOT)})"]
+        lines = [f"# {title} - {app} {_DETAIL_MARKER}({app_src.relative_to(ROOT)})"]
         width = max(len(f"**{c}**") for c, _ in entries)
         for combo, text in entries:
             lines.append(f"**{combo}**".ljust(width) + f" -- {text}")
