@@ -25,7 +25,10 @@ actions/chrome/) for app-specific action files
 App priority per interface is controlled by the optional numeric index in
 the filename (e.g. app_groups.1.kbd = highest priority for groups
 interface). Lower numbers come first in the app list; files without an
-index are checked last, after every app that does set a priority.
+index are checked last, after every app that does set a priority. Apps
+that share a priority (in particular every app with no index) are ordered
+alphabetically by app name, so the result is deterministic and does not
+depend on filesystem directory order.
 
 Usage:
   # Interactive (asks for confirmation before writing):
@@ -109,7 +112,11 @@ def find_apps(
     apps: set[str] = set()
     iface2app: dict[str, list[tuple[str, str, int]]] = {}
 
-    for app_dir in actions_folder.iterdir():
+    # Sort the directory walk: iterdir() yields entries in filesystem order,
+    # which is arbitrary and drifts as app dirs are added/removed/recreated
+    # (git checkouts, worktrees, ...). Without this, equal-priority apps in a
+    # Napp_action call would be ordered by that unstable filesystem order.
+    for app_dir in sorted(actions_folder.iterdir()):
         if not app_dir.is_dir():
             continue
 
@@ -136,9 +143,11 @@ def find_apps(
                 iface2app[interface] = []
             iface2app[interface].append((app, filename, priority))
 
-    # Sort per-interface lists by priority
+    # Sort per-interface lists by priority, then by app name so apps that
+    # share a priority (i.e. every app with no explicit .<N> index) keep a
+    # stable, deterministic order instead of falling back to filesystem order.
     for apps_for_iface in iface2app.values():
-        apps_for_iface.sort(key=lambda x: x[2])
+        apps_for_iface.sort(key=lambda x: (x[2], x[0]))
 
     return (sorted(apps), iface2app)
 
